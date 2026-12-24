@@ -4,7 +4,19 @@ from collections import Counter
 import base64, gzip, json, re, sys, hashlib
 smart, new, cutoff = map(Path,sys.argv[1:])
 out = Path("assets/remotes")
-index, brands, seen = [], {}, set()
+index, brands = [], {}
+# SmartIR groups televisions, players and audio devices in one folder.
+media = {
+ 'TV': {1000,1001,1002,1003,1020,1040,1042,1043,1060,1061,1062,1063,1064,1065,1080,1100,1180,1181,1240,1260,1300,1340,1440,1600,1620,1640,7020,7060},
+ 'Receiver': {1120,1121,1122,1123,1500,1520,1660,8100},
+ 'Soundbar': {1124,1280,1420,1421},
+ 'Speaker': {1160,1161,1162,1460,1461,1480,1580},
+ 'Projector': {1360,1540},
+ 'Set-top box': {1200,1220,1320},
+ 'Streaming box': {1380,7460},
+}
+names={'Previouschannel':'Channel down','Nextchannel':'Channel up','Volumeup':'Volume up','Volumedown':'Volume down','Fastforward':'Fast forward','Playpause':'Play / pause','Bassup':'Bass up','Bassdown':'Bass down','Trebleup':'Treble up','Trebledown':'Treble down'}
+
 chunk=bytearray()
 number=0
 def pack():
@@ -49,11 +61,14 @@ def walk(obj,keys=()):
 for file in sorted((smart/'codes').glob('*/*.json')):
     try:obj=json.loads(re.sub(r',\s*([}\]])',r'\1',file.read_text(encoding='utf-8-sig')))
     except ValueError:continue
-    kind={'media_player':'TV & audio','climate':'Air conditioner','fan':'Fan','light':'Lighting'}[file.parent.name]
+    kind={'media_player':'Other audio','climate':'Air conditioner','fan':'Fan','light':'Lighting'}[file.parent.name]
+    if file.parent.name=='media_player':
+        kind=next((category for category,ids in media.items() if int(file.stem) in ids),kind)
     commands={}
     for keys,v in walk(obj.get('commands',{})):
         label=' · '.join(k.replace('_',' ').strip().capitalize() for k in keys if k not in ('default','sources'))
-        if not label:continue
+        if label in ('','Reset','?','...','Lock'):continue
+        label=names.get(label,label)
         try:
             if obj['commandsEncoding']=='Base64' and isinstance(v,str):data=broadlink(v)
             elif obj['commandsEncoding']=='Raw' and isinstance(v,(list,str)):
@@ -105,13 +120,18 @@ for f in sorted(new.rglob('*.ir')):
     commands={}
     for block in re.split(r'(?m)^name:\s*',f.read_text(errors='replace'))[1:]:
         label=block.splitlines()[0].replace('_',' ').strip()
-        if not label or re.search('factory|reset|service|erase|hotel|install|unlock|eject|delete|format|secret|test.mode',label,re.I):continue
+        if label.lower() in ('','lock','?','...') or re.search('factory|reset|service|erase|hotel|install|unlock|eject|delete|format|secret|test.mode',label,re.I):continue
         try:data=parse(dict(re.findall(r'(?m)^(\w+):[ \t]*(.*)$',block)))
         except (KeyError,ValueError,IndexError):continue
         if data:commands[label]=data
     model=re.sub('^'+re.escape(brand)+r'[ _-]+','',f.stem,flags=re.I).replace('_',' ').strip(' .')
     add('f/'+path.as_posix(),kinds[category],brand,model,commands)
 if chunk:pack()
+duplicates=Counter(tuple(row[1:4]) for row in index)
+for row in index:
+    if duplicates[tuple(row[1:4])]>1:
+        row[3]+=' · Set '+row[0].split('/')[-1]
+
 (out/'index.json').write_text(json.dumps(index,ensure_ascii=False,separators=(',',':'))+'\n')
 print(len(index),len(set(x[2] for x in index)),sum(x[-1] for x in index),number,Counter(x[1] for x in index))
 

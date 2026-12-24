@@ -13,7 +13,13 @@ void main() {
         CodeSet.all.values.map((e) => e.brand).toSet().length,
         greaterThanOrEqualTo(267),
       );
+      final labels = <String>{};
       for (final entry in CodeSet.all.values) {
+        expect(
+          labels.add('${entry.kind} ${entry.label}'),
+          isTrue,
+          reason: entry.id,
+        );
         final commands = await entry.commands();
         expect(commands.length, entry.count);
         for (final pair in commands.entries) {

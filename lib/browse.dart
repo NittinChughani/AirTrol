@@ -1,12 +1,12 @@
 part of 'main.dart';
 
 IconData deviceIcon(String kind) => switch (kind) {
-  'TV' || 'TV & audio' => Icons.tv_rounded,
+  'TV' => Icons.tv_rounded,
   'Air conditioner' => Icons.ac_unit_rounded,
   'Fan' => Icons.wind_power_outlined,
   'Projector' => Icons.videocam_outlined,
   'Soundbar' => Icons.surround_sound_outlined,
-  'Speaker' || 'Receiver' => Icons.speaker_outlined,
+  'Speaker' || 'Receiver' || 'Other audio' => Icons.speaker_outlined,
   'Lighting' => Icons.lightbulb_outline,
   'Monitor' => Icons.desktop_windows_outlined,
   'Air purifier' || 'Humidifier' => Icons.air,

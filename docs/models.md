@@ -12,7 +12,7 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Akai | Air conditioner | Code set 1440 |
 | Akai | Air conditioner | TEM-26CHSAAK5, TEM-70CHSAAK5, TEM-26CHSAKA5, TEM-35CHSAKA, TEM-50CHSAKA, TEM-35CHSABH, TEM-35CHSF |
 | Alliance | Air conditioner | Code set 1460 |
-| Andersson | TV & audio | L4223FDC PVR |
+| Andersson | TV | L4223FDC PVR |
 | Aokesi | Air conditioner | Code set 1920 |
 | Apple | Streaming box | TV 4K Gen2 |
 | Apton | Air conditioner | AFC-100T |
@@ -35,7 +35,7 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | AWOL | Projector | Aetherion Max |
 | Ballu | Air conditioner | BSD/in-09HN1_20Y |
 | Ballu | Air conditioner | YKR-K/002E |
-| Bauhn | TV & audio | Aldi |
+| Bauhn | TV | Aldi |
 | BAXI | Air conditioner | Unknow, Vortex (YKR-H/009E remote) |
 | Beko | Air conditioner | BEVCA 120 |
 | Beko | Air conditioner | BPAK 120 |
@@ -55,7 +55,7 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Bush | Fan | FZ10-17KR |
 | Bush | TV | Bush43QT24SB |
 | Bush | TV | TV DLED32287HDCNTDFVP |
-| Cambridge Audio | TV & audio | AXR100 |
+| Cambridge Audio | Receiver | AXR100 |
 | Canon | Projector | LV-X320 |
 | Carrier | Air conditioner | 40GKX-024RB |
 | Carrier | Air conditioner | 40MAQB12B--3, 40MAQB18B--3 |
@@ -125,12 +125,12 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | DeLonghi | Air conditioner | PAC EM77 |
 | DeLonghi | Air conditioner | PAC N82ECO, PAC AN111 |
 | DeLonghi | Air conditioner | Pinguino PAC EX398VUVC |
+| Denon | Receiver | AVR-X2200W, RC-1192 |
 | Denon | Receiver | DRA 365R |
 | Denon | Receiver | DRA 395 |
 | Denon | Receiver | PMA-510AE |
-| Denon | TV & audio | AVR-X2200W, RC-1192 |
 | Devanti | Air conditioner | WAC-05C-WH |
-| Dialog | TV & audio | J-103BF |
+| Dialog | Speaker | J-103BF |
 | Dimplex | Air conditioner | GDPAC12RC |
 | Domo | Fan | DO8149 |
 | Dyson | Air purifier | HotCool HP10 |
@@ -138,20 +138,20 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Dyson | Fan | TP7A |
 | ECA | Air conditioner | ECA |
 | EcoAir | Air conditioner | Split Type Wall Air Conditioner |
+| Edifier | Speaker | R1280DB |
 | Edifier | Speaker | R1580MB |
+| Edifier | Speaker | R2000DB |
 | Edifier | Speaker | RC10A6 |
 | Edifier | Speaker | S760D |
-| Edifier | TV & audio | R1280DB |
-| Edifier | TV & audio | R2000DB |
 | Elco | Air conditioner | Classic |
 | Electra | Air conditioner | Classic 10 |
 | Electra | Air conditioner | Code set 1940 |
 | Electra | Air conditioner | Code set 1941 |
 | Electra | Air conditioner | Code set 1943 |
-| Electra | Air conditioner | Electra |
-| Electra | Air conditioner | Electra |
 | Electra | Air conditioner | Electra Classic |
 | Electra | Air conditioner | Electra Platinum Plus Inverter |
+| Electra | Air conditioner | Electra · Set 1945 |
+| Electra | Air conditioner | Electra · Set 1947 |
 | Electra | Air conditioner | RC-3 |
 | Electra | Air conditioner | smart |
 | Electrolux | Air conditioner | EACM-10 HR/N3 |
@@ -168,7 +168,7 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Emerson | TV | TC0910R |
 | Endesa | Air conditioner | DGR11 |
 | Epson | Projector | EB-X12 |
-| Epson | TV & audio | MG-850HD |
+| Epson | Projector | MG-850HD |
 | Equation | Air conditioner | RCH-143 |
 | Erisson | Air conditioner | EC-S07T2 |
 | Europace | Fan | Code set 1120 |
@@ -197,8 +197,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Fujitsu | Air conditioner | AR-JE8 |
 | Fujitsu | Air conditioner | AR-JW11 |
 | Fujitsu | Air conditioner | AR-RBE1E |
-| Fujitsu | Air conditioner | AR-RCE1E |
-| Fujitsu | Air conditioner | AR-RCE1E |
+| Fujitsu | Air conditioner | AR-RCE1E · Set 4285 |
+| Fujitsu | Air conditioner | AR-RCE1E · Set 7285 |
 | Fujitsu | Air conditioner | AR-RCE1E, AR-REG1U with AGU9RLF, AR-PZ2 |
 | Fujitsu | Air conditioner | AR-REF1E |
 | Fujitsu | Air conditioner | AR-REG1U |
@@ -206,8 +206,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Fujitsu | Air conditioner | AR-REW1E |
 | Fujitsu | Air conditioner | AR-RFL7J |
 | Fujitsu | Air conditioner | AR-RY13 |
-| Fujitsu | Air conditioner | AR-RY4 |
-| Fujitsu | Air conditioner | AR-RY4 |
+| Fujitsu | Air conditioner | AR-RY4 · Set 1294 |
+| Fujitsu | Air conditioner | AR-RY4 · Set 1296 |
 | Fujitsu | Air conditioner | ASTG18LVCB |
 | Fujitsu | Air conditioner | ASYG-LMCE, AR-REB1E, AR-REM7E, AR-REW3E, AR-REW2E |
 | Fujitsu | Air conditioner | ASYG07LM, ASYG09LM, AR-REB1E |
@@ -233,8 +233,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Gree | Air conditioner | Unknown model |
 | Gree | Air conditioner | VIR18HP230V1AH |
 | Gree | Air conditioner | Y812A, KFR-25G, NaJ31-K |
+| Grundig | Soundbar | GSB-810 |
 | Grundig | TV | TP750C |
-| Grundig | TV & audio | GSB-810 |
 | Haier | Air conditioner | HSU-09HPL03/R03 |
 | Haier | Air conditioner | HSU12Xc7-W, 2XC7-G |
 | Haier | Air conditioner | Top-Tech 14 |
@@ -283,29 +283,29 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Igenix | Air conditioner | IG9901 |
 | iLife | Vacuum | V3 V5 V8 X5 |
 | Insignia | Speaker | NS-HBTSS116 |
-| Insignia | TV & audio | NS-42D510NA15 |
+| Insignia | TV | NS-42D510NA15 |
 | Iris Ohyama | Lighting | CL-RN2 CH1 |
 | Iris Ohyama | Lighting | CL-RN2 CH2 |
 | Iris Ohyama | Lighting | LEDHCL-R2 |
 | iRobot | Vacuum | Roomba Combo Remote |
 | Ivation | Clock | IVATION |
 | JBL | Soundbar | CINEMA SB150 |
-| JBL | TV & audio | Cinema SB160 |
-| JBL | TV & audio | jblbar20aioblkep |
-| Junkers | Air conditioner | Excellence |
-| Junkers | Air conditioner | Excellence |
+| JBL | Soundbar | Cinema SB160 |
+| JBL | Soundbar | jblbar20aioblkep |
+| Junkers | Air conditioner | Excellence · Set 1480 |
+| Junkers | Air conditioner | Excellence · Set 1481 |
+| JVC | Receiver | RX-5022R |
 | JVC | Soundbar | RM-STHD227 |
 | JVC | TV | LT-49HW97U |
-| JVC | TV & audio | RX-5022R |
 | Kaden | Air conditioner | KS09, KS12, KS18, KS24, KS28 |
 | Kaleidescape | Streaming box | Strato V |
 | Kanto | Speaker | Kanto YU5 |
-| Kanto | TV & audio | YU6 |
+| Kanto | Speaker | YU6 |
 | Kaysun | Air conditioner | RG10B(D)/BGEF (Remote) |
 | Kelvinator | Air conditioner | KSV25HRG |
 | Kelvinator | Air conditioner | KSV25HWH |
 | Kelvinator | Air conditioner | KSV26CRC, KSV26HRC, KSV35CRC, KSV35HRC, KSV53HRC, KSV62HRC, KSV70CRC, KCV70HRC, KSV80HRC |
-| Kivi | TV & audio | 40F600GU |
+| Kivi | TV | 40F600GU |
 | Klarstein | Fan | Sommwerwind |
 | Klasse | Air conditioner | DOZ-S06JT |
 | Klipsch | Speaker | RT-12D |
@@ -327,8 +327,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | LG | Air conditioner | Code set 1061 |
 | LG | Air conditioner | Code set 1064 |
 | LG | Air conditioner | LA090HYV, LA120HYV, LAN090HYV, LAN120HYV |
-| LG | Air conditioner | LG080EC, LG100EC, LG150EC, LG200EC |
-| LG | Air conditioner | LG080EC, LG100EC, LG150EC, LG200EC |
+| LG | Air conditioner | LG080EC, LG100EC, LG150EC, LG200EC · Set 1065 |
+| LG | Air conditioner | LG080EC, LG100EC, LG150EC, LG200EC · Set 7065 |
 | LG | Air conditioner | P12EP1 |
 | LG | Air conditioner | P12RK |
 | LG | Air conditioner | P12RK, A06AWV |
@@ -336,18 +336,18 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | LG | Air conditioner | R09AWN, R24AWN, E09EK |
 | LG | Air conditioner | RAS-32CNH2 |
 | LG | Air conditioner | W12TCM |
+| LG | Other audio | LH6235D |
+| LG | TV | 22MT47DC |
+| LG | TV | 32LC2R |
+| LG | TV | 43UM7510PSB, OLED55B8SSC |
 | LG | TV | AKB76040302 |
 | LG | TV | NEC 04 FB |
-| LG | TV & audio | 22MT47DC |
-| LG | TV & audio | 32LC2R |
-| LG | TV & audio | 43UM7510PSB, OLED55B8SSC |
-| LG | TV & audio | LH6235D |
 | LG | VCR | DVX7900 |
 | Livarno | Lighting | HG10508A |
 | Lloyd | Air conditioner | GLS12I3FWSBV |
-| Logitech | TV & audio | Z-5450 |
-| Logitech | TV & audio | Z-5500 |
-| Logitech | TV & audio | Z906 |
+| Logitech | Speaker | Z-5450 |
+| Logitech | Speaker | Z-5500 |
+| Logitech | Speaker | Z906 |
 | Lucci Air | Fan | Aria |
 | MAG | Streaming box | TV Box |
 | Magnavox | TV | CD130MW8 |
@@ -363,8 +363,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Midea | Air conditioner | 42MAQA09S5 |
 | Midea | Air conditioner | Code set 1380 |
 | Midea | Air conditioner | Code set 1381 |
-| Midea | Air conditioner | KFR-32GW |
-| Midea | Air conditioner | KFR-32GW |
+| Midea | Air conditioner | KFR-32GW · Set 1386 |
+| Midea | Air conditioner | KFR-32GW · Set 7386 |
 | Midea | Air conditioner | KFR-35G |
 | Midea | Air conditioner | MAP05R1WWT |
 | Midea | Air conditioner | MI2-56GDN1 |
@@ -432,17 +432,17 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | NEC | Lighting | RE0201-CH2 |
 | NEC | Projector | RU M124 |
 | Newline | Monitor | 6519IP |
-| Noblex | TV & audio | Noblex 32LC818H, Sansei TLS1032H, Admiral TLC3200A, Fisher FTL320H, Recco RLCD32H10 |
+| Noblex | TV | Noblex 32LC818H, Sansei TLS1032H, Admiral TLC3200A, Fisher FTL320H, Recco RLCD32H10 |
 | Noma | Lighting | LED STRING LIGHTS |
 | Ocean Breeze | Air conditioner | OBZ-06CR |
 | Ocean Breeze | Air conditioner | OBZ-08CR |
-| OKI | TV & audio | V19B-LED4 |
+| OKI | TV | V19B-LED4 |
 | Olimpia Splendid | Air conditioner | Unico (LCD remote, 11-byte IR protocol) |
 | Olimpia Splendid | Air conditioner | Unico Master (short 71-bit IR protocol) |
-| Onkyo | TV & audio | TX-SR508, TX-SR700 |
-| OPTOMA | TV & audio | HD27 |
+| Onkyo | Receiver | TX-SR508, TX-SR700 |
+| OPTOMA | Projector | HD27 |
 | Orion | Fan | OFS-S160R |
-| Pace | TV & audio | TDS850NNZ, TDC850NF |
+| Pace | Set-top box | TDS850NNZ, TDC850NF |
 | Pacific | Fan | Code set 1100 |
 | Panasonic | Air conditioner | A75C428 (Remote) (Not Tested), A75C443 (Remote), A75C559 (Remote) (Not Tested), A75C598 (Remote) (Not Tested) |
 | Panasonic | Air conditioner | CS-CE7HKEW, CS-CE9HKEW, CS-CE12HKEW, CS-PC24MKF, CS-C24PKF |
@@ -468,19 +468,19 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Philips | CD player | mcm2000 |
 | Philips | Receiver | FW-M55 |
 | Philips | Receiver | MZ-3 |
+| Philips | TV | 26PFL560H |
+| Philips | TV | 32PFS6908/12, Philips 32PFS6908/12 |
 | Philips | TV | 40PFL6533 F7D |
-| Philips | TV & audio | 26PFL560H |
-| Philips | TV & audio | 32PFS6908/12, Philips 32PFS6908/12 |
-| Philips | TV & audio | 42PFL3007H/60, 37PF9641D/10 |
-| Philips | TV & audio | 47PFG4109/77 |
+| Philips | TV | 42PFL3007H/60, 37PF9641D/10 |
+| Philips | TV | 47PFG4109/77 |
 | Pioneer | Air conditioner | PioneerMiniSplit |
 | Pioneer | Air conditioner | WT018GLFI19HLD |
 | Pioneer | Air conditioner | WYS018GMFI17RL, WYS009GMFI17RL, CB018GMFILCFHD, CB012GMFILCFHD |
 | Pioneer | CD player | PD-F607 CU-PD091 |
 | Pioneer | DVD player | VXX2914 |
+| Pioneer | Other audio | X-CM56 |
 | Pioneer | Receiver | DC-Z72 |
 | Pioneer | Receiver | XXD3089 |
-| Pioneer | TV & audio | X-CM56 |
 | Planar | TV | EP5814K raw |
 | PolkAudio | Soundbar | Polk Signa S4 RE6214 1 |
 | ProBreeze | Fan | PBF04 |
@@ -491,7 +491,7 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Remko | Air conditioner | SKM260 Eco |
 | Riello | Air conditioner | AARIA START |
 | Riello | Air conditioner | WSI XN, RAR-3U4 |
-| RME | TV & audio | ADI-2 DAC FS |
+| RME | Other audio | ADI-2 DAC FS |
 | Roberts | CD player | MP23 |
 | Rotenso | Air conditioner | Ukura, Maze (remote) |
 | Rowenta | Fan | VU5650F0 |
@@ -513,13 +513,13 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Samsung | Air conditioner | RG10A/BGEF (Remote) |
 | Samsung | TV | AA59-00484A |
 | Samsung | TV | BN59-01330C |
-| Samsung | TV & audio | QE49Q7FAM |
-| Samsung | TV & audio | QE65Q67RAUXRU |
-| Samsung | TV & audio | UA32EH5000M |
-| Samsung | TV & audio | UE40C6000, UE40D6500, UE32H5500, UE22D5000 |
-| Samsung | TV & audio | UE40C6000, UE40D6500, UE32H5500, UE22D5000 |
-| Samsung | TV & audio | UE40F6500, UE40H7000SL |
-| Samsung | TV & audio | UN55JU7500 |
+| Samsung | TV | QE49Q7FAM |
+| Samsung | TV | QE65Q67RAUXRU |
+| Samsung | TV | UA32EH5000M |
+| Samsung | TV | UE40C6000, UE40D6500, UE32H5500, UE22D5000 · Set 1061 |
+| Samsung | TV | UE40C6000, UE40D6500, UE32H5500, UE22D5000 · Set 1062 |
+| Samsung | TV | UE40F6500, UE40H7000SL |
+| Samsung | TV | UN55JU7500 |
 | Sanyo | Air conditioner | Code set 1500 |
 | Sanyo | Air conditioner | SAP-KR124EHEA |
 | Sanyo | TV | ds32224 |
@@ -534,16 +534,16 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Sharp | Air conditioner | AY-B22DM |
 | Sharp | Air conditioner | AY-X13BE |
 | Sharp | Air conditioner | AY-XP30EJ |
-| Sharp | TV & audio | LC-32LE700E, LC-32LE700S, LC-40LE700E, LC-40LE700S, LC-46LE700E, LC-46LE700S, LC-52LE700E, LC-52LE700S, LC-32LX700E, LC-40LX700E, LC-46LX700E, LC-32LU700E, LC-32LU700S, LC-40LU700E, LC-40LU700S, LC-46LU700E, LC-46LU700S, LC-32LE705E, LC-32LE705S, LC-40LE705E, LC-40LE705S, LC-46LE705E, LC-46LE705S, LC-52LE705E, LC-52LE705S, LC-32LX705E, LC-40LX705E, LC-46LX705E, LC-32LU705E, LC-32LU705S, LC-40LU705E, LC-40LU705S, LC-46LU705E, LC-46LU705S |
-| Sigma | Air conditioner | SGS32H13NE |
-| Sigma | Air conditioner | SGS32H13NE |
-| Silver | TV & audio | MEO |
+| Sharp | TV | LC-32LE700E, LC-32LE700S, LC-40LE700E, LC-40LE700S, LC-46LE700E, LC-46LE700S, LC-52LE700E, LC-52LE700S, LC-32LX700E, LC-40LX700E, LC-46LX700E, LC-32LU700E, LC-32LU700S, LC-40LU700E, LC-40LU700S, LC-46LU700E, LC-46LU700S, LC-32LE705E, LC-32LE705S, LC-40LE705E, LC-40LE705S, LC-46LE705E, LC-46LE705S, LC-52LE705E, LC-52LE705S, LC-32LX705E, LC-40LX705E, LC-46LX705E, LC-32LU705E, LC-32LU705S, LC-40LU705E, LC-40LU705S, LC-46LU705E, LC-46LU705S |
+| Sigma | Air conditioner | SGS32H13NE · Set 3280 |
+| Sigma | Air conditioner | SGS32H13NE · Set 8800 |
+| Silver | Set-top box | MEO |
 | Silvercrest | Air conditioner | SMK 7000 B2 |
 | Silvercrest | Fan | Stvd 45a1 tower fan |
 | Silvercrest | Lighting | 14135502L |
 | Simbio | Air conditioner | Code set 1860 |
 | Sintech | Air conditioner | KFR-34GW |
-| Sky | TV & audio | SkyQ black, SkyQ mini |
+| Sky | Set-top box | SkyQ black, SkyQ mini |
 | SMC | Fan | SP486, SP483 |
 | Sonnenkoenig | Fan | PISA |
 | Sony | CD player | CMT EX100 SCEX100 |
@@ -553,8 +553,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Sony | Receiver | STR-DN1080 |
 | Sony | TV | BRAVIA IRCC-IP (Wi-Fi) |
 | Sony | TV | Bravia K-65XR70M2 |
-| Sony | TV & audio | KDL-46HX800 |
-| Sony | TV & audio | KDL46EX620, RM-YD063 |
+| Sony | TV | KDL-46HX800 |
+| Sony | TV | KDL46EX620, RM-YD063 |
 | Springer | Air conditioner | Split Hi Wall Maxiflex |
 | Starwind | TV | TV |
 | Sungold | Air conditioner | Code set 1220 |
@@ -571,8 +571,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Takizumi | Lighting | TLR-002 |
 | TCL | Air conditioner | TAC-12CHSD/XA21I |
 | TCL | Air conditioner | TAC-12CHSD/XA71IN |
-| TCL | TV & audio | 43S6500FS, 32A325 |
-| TCL | TV & audio | 55EP640 |
+| TCL | TV | 43S6500FS, 32A325 |
+| TCL | TV | 55EP640 |
 | TEAC | CD player | RC 1223 |
 | TEAC | Receiver | RC-1313 |
 | Technibel | Air conditioner | MPAF13A0R5IAA |
@@ -582,7 +582,7 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Tesla | Vacuum | RoboStar T80 Pro |
 | Teufel | Soundbar | Cinebar 11 |
 | Tevion | TV | 3221TS |
-| Thomson | TV & audio | 40FA3203 |
+| Thomson | TV | 40FA3203 |
 | Thonet and Vander | Speaker | Vertrag BT Optical |
 | Thorben | Air conditioner | Thor 4 in 1 WiFi |
 | Thunrlge | Projector | X1BQ |
@@ -594,8 +594,8 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Tornado | Air conditioner | Master-22 X |
 | Tornado | Air conditioner | MASTER-35 X 1PH |
 | Tornado | Air conditioner | Super - Inverter A, i, Inverter, Inverter A, Super Design, Super Plasma, Gold i, Multi ON-OFF, Multi Inverter, Super Gold i, Plasma Gold |
-| Tornado | Air conditioner | Super Legend 40 |
-| Tornado | Air conditioner | Super Legend 40 |
+| Tornado | Air conditioner | Super Legend 40 · Set 1621 |
+| Tornado | Air conditioner | Super Legend 40 · Set 1624 |
 | Toshiba | Air conditioner | RAC-PD0812CRRU, RAC-PD1013CWRU, RAC-PD1213CWRU, RAC-PD1414CWRU |
 | Toshiba | Air conditioner | RAS-13NKV-E / RAS-13NAV-E, RAS-13NKV-A / RAS-13NAV-A, RAS-16NKV-E / RAS-16NAV-E, RAS-16NKV-A / RAS-16NAV-A, RAS-M10SKV-E |
 | Toshiba | Air conditioner | RAS-13SKVR-A |
@@ -604,9 +604,9 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Toshiba | Air conditioner | RAS-B07J2KVSG-E, RAS-B07J2KVG-E, RAS-B10J2KVSG-E, RAS-B13J2KVSG-E, RAS-B10SKVP-E |
 | Toshiba | Air conditioner | RASB10BKVG-E |
 | Toshiba | Air conditioner | WH-TA05NE, WH-TA11EJ |
+| Toshiba | TV | 42C3530D |
 | Toshiba | TV | CT 847 |
 | Toshiba | TV | CT 8560 |
-| Toshiba | TV & audio | 42C3530D |
 | Tosot | Air conditioner | T09H-SJ |
 | Toyotomi | Air conditioner | AKIRA GAN/GAG-A128 VL |
 | Toyotomi | Air conditioner | AKIRA GAN/GAG-A135FW-M |
@@ -616,7 +616,7 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Trotec | Air conditioner | RG57H3(B)/BGCEF-M, PAC 2100 X, PAC 2600 X |
 | Trotec | Air conditioner | YX1F |
 | Trotec | Air conditioner | YX1F6 |
-| TurboX | TV & audio | TXV-2420 |
+| TurboX | TV | TXV-2420 |
 | TV89 | Streaming box | Stick |
 | Tween | Lighting | Light Oria |
 | Ultimea | Soundbar | Poseidon M20 |
@@ -636,29 +636,29 @@ Search by brand, appliance or original remote number. Each row is a candidate pr
 | Westinghouse | Fan | GFC-52V-L |
 | Westinghouse | Lighting | GFC-52V- |
 | Whirlpool | Air conditioner | ABM859/G |
-| Whirlpool | Air conditioner | SPIS412L |
-| Whirlpool | Air conditioner | SPIS412L |
+| Whirlpool | Air conditioner | SPIS412L · Set 1540 |
+| Whirlpool | Air conditioner | SPIS412L · Set 1542 |
 | Whynter | Air conditioner | ARC-08WB, ARC-10WB, ARC-126MD, ARC-126MDB, ARC-148MS |
 | Whynter | Air conditioner | ARC-12S, ARC-12SD, ARC-122DS, ARC-141BG, ARC-143MX, ARC-101CW |
 | Whynter | Air conditioner | ARC-14S |
 | Wide | Air conditioner | WDS12ECO |
 | Winia | Air conditioner | WRW07CSW, WRW11CSW |
 | Xiaomi | Air conditioner | KFR-35G/F3C1 |
-| Xiaomi | TV & audio | MiBox, MItv |
+| Xiaomi | Streaming box | MiBox, MItv |
 | XORO | Set-top box | hrt 7620 full remote |
 | Yaber | Projector | L2S |
 | Yaber | Projector | Y23 |
 | Yamaha | Receiver | A-S201 |
+| Yamaha | Receiver | AS201 |
+| Yamaha | Receiver | Code set 1120 |
+| Yamaha | Receiver | HTR-3065, RX-V373, RX-V373BL, RX-V375, RX-V375BL, YHT-497, YHT-497BL |
 | Yamaha | Receiver | RX-V795RDS |
-| Yamaha | TV & audio | AS201 |
-| Yamaha | TV & audio | Code set 1120 |
-| Yamaha | TV & audio | HTR-3065, RX-V373, RX-V373BL, RX-V375, RX-V375BL, YHT-497, YHT-497BL |
-| Yamaha | TV & audio | VR50590 |
-| Yamaha | TV & audio | YAS-109 |
+| Yamaha | Receiver | VR50590 |
+| Yamaha | Soundbar | YAS-109 |
 | Yamato | Air conditioner | M-HW12 |
 | Yamatsu | Air conditioner | YAM-12KDA, AUS-07C53R013L24 |
 | Yoton | Projector | Y3 |
 | Zanussi | Air conditioner | ZACS/I-07 HPF/A17/N1 |
 | Zanussi | Air conditioner | ZH/TT-02 |
 | Zephir | Air conditioner | DualSplit |
-| ZTE | TV & audio | B860H |
+| ZTE | Streaming box | B860H |
