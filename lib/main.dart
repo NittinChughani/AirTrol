@@ -1,14 +1,28 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'account.dart';
+import 'catalog.dart';
+import 'dart:io' show Platform;
 import 'control.dart';
 
 part 'remote.dart';
+part 'browse.dart';
+part 'keypad.dart';
 part 'setup.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    for (final name in ['SmartIR', 'Flipper-IRDB']) {
+      yield LicenseEntryWithLineBreaks([
+        name,
+      ], await rootBundle.loadString('assets/$name-LICENSE'));
+    }
+  });
+  await CodeSet.load();
   final library = Library();
   try {
     await library.load();
@@ -50,15 +64,6 @@ extension ColorsForRoom on BuildContext {
       SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
     );
   }
-}
-
-extension ProfileIcon on Profile {
-  IconData get symbol => switch (this) {
-    Profile.fan => Icons.wind_power_outlined,
-    Profile.projector => Icons.videocam_outlined,
-    Profile.ac => Icons.ac_unit_rounded,
-    _ => Icons.tv_rounded,
-  };
 }
 
 class AirTrol extends StatefulWidget {
@@ -182,7 +187,11 @@ class _HomeState extends State<Home> {
   Future<void> open(Appliance d) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Remote(d, widget.control)),
+      MaterialPageRoute(
+        builder: (_) => d.profile == Profile.catalog
+            ? Keypad(d, widget.control, data)
+            : Remote(d, widget.control),
+      ),
     );
     refresh();
   }
@@ -197,7 +206,7 @@ class _HomeState extends State<Home> {
           children: [
             ListTile(
               title: Text(d.name),
-              subtitle: Text('${d.profile.label} · ${d.room}'),
+              subtitle: Text('${d.label} · ${d.room}'),
             ),
             ListTile(
               leading: const Icon(Icons.star_outline_rounded),
@@ -249,7 +258,7 @@ class _HomeState extends State<Home> {
 
   Widget device(Appliance d) => ListTile(
     contentPadding: EdgeInsets.zero,
-    leading: Icon(d.profile.symbol, color: context.fg, size: 30),
+    leading: Icon(deviceIcon(d.kind), color: context.fg, size: 30),
     title: Text(
       d.name,
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
@@ -287,7 +296,7 @@ class _HomeState extends State<Home> {
         children: [
           CustomPaint(
             size: const Size.square(30),
-            painter: BrandMark(context.accent, context.fg),
+            painter: BrandMark(red, context.fg),
           ),
           const SizedBox(width: 5),
           const Text(
@@ -331,6 +340,13 @@ class _HomeState extends State<Home> {
           value: data.light,
           onChanged: (_) => widget.theme(),
           title: const Text('Ceramic light theme'),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Open source licenses'),
+          leading: const Icon(Icons.description_outlined),
+          onTap: () =>
+              showLicensePage(context: context, applicationName: 'AirTrol'),
         ),
         const Divider(),
         gap,
@@ -413,15 +429,17 @@ class _HomeState extends State<Home> {
           ],
         ),
         Text(
-          '${profile!.label}   /   ${profile.link}',
+          '${hero.label}   /   ${profile!.link}',
           style: TextStyle(color: context.sub, fontSize: 15),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 10),
         AspectRatio(
           aspectRatio: 1.58,
-          child: profile == Profile.fan || profile == Profile.projector
-              ? Icon(profile.symbol, size: 148, color: context.accent)
-              : CustomPaint(painter: Product(profile == Profile.ac)),
+          child: hero.kind != "Air conditioner" && hero.kind != "TV"
+              ? Icon(deviceIcon(hero.kind), size: 148, color: context.accent)
+              : CustomPaint(painter: Product(hero.kind == "Air conditioner")),
         ),
         gap,
         FilledButton.icon(
@@ -592,19 +610,21 @@ class BrandMark extends CustomPainter {
   const BrandMark(this.accent, this.dot);
   @override
   void paint(Canvas c, Size size) {
-    c.drawPath(
-      Path()
-        ..moveTo(3, 25)
-        ..lineTo(15, 3)
-        ..lineTo(27, 25),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = 4
-        ..color = accent,
-    );
-    c.drawCircle(const Offset(15, 21), 3.5, Paint()..color = dot);
+    c.translate(size.width / 2, size.height / 2);
+    c.scale(size.shortestSide / 30);
+    final key = Path()
+      ..moveTo(-1.35, -14.25)
+      ..quadraticBezierTo(0, -15.65, 1.35, -14.25)
+      ..lineTo(5.7, -9.75)
+      ..cubicTo(6.85, -8.5, 6.15, -7.1, 4.65, -7.1)
+      ..lineTo(-4.65, -7.1)
+      ..cubicTo(-6.15, -7.1, -6.85, -8.5, -5.7, -9.75)
+      ..close();
+    for (int i = 0; i < 4; i++) {
+      c.drawPath(key, Paint()..color = i.isEven ? accent : dot);
+      c.rotate(math.pi / 2);
+    }
+    c.drawCircle(Offset.zero, 3.75, Paint()..color = accent);
   }
 
   @override

@@ -1,14 +1,26 @@
+<img src="docs/icon.png" width="84" alt="AirTrol directional keys">
+
 # AirTrol
 
 Control through the air.
 
-AirTrol is a Flutter remote for Android and iOS. This first development build stores remotes on the phone. GitHub Pages hosts a screenshot gallery only.
+AirTrol is a Flutter remote for Android and iOS. This development build stores remotes on the phone. GitHub Pages hosts a screenshot gallery only.
 
-![Home screen, television and cooling remotes](docs/screens.png)
+![Home, remote library and custom keys](docs/screens.png)
 
 [Browse the mobile screens](https://nittinchughani.github.io/AirTrol/)
 
-## Device support
+## Find your remote
+
+[Browse all 658 profiles by brand](docs/models.md) · 267 brands · 21 categories
+
+Choose a device, brand and model, or search directly by the number on the back of the remote. Try one command and confirm the response before saving. With an imported profile, use **Edit keys** to pin controls. Use the search field to narrow long lists, such as AC commands by mode, fan and temperature.
+
+The offline catalogue adds 653 infrared profiles, including 432 for air conditioners. Android checks the emitter and carrier frequency before sending. iPhones and Android phones without IR can browse the library and use compatible BRAVIA TVs over local Wi-Fi. Android looks for BRAVIA IRCC services when you open setup. Always check the address against the TV before entering a key. Manual address entry is available on both platforms.
+
+A profile can refer to a family of appliances or to an original remote. The counts indicate available code sets. Physical compatibility varies by model, region and phone hardware.
+
+### Five original remotes
 
 | Profile | Connection | Controls |
 | --- | --- | --- |
@@ -31,9 +43,15 @@ Guests can add two devices. A free Neon Auth account allows additional devices. 
 
 ## Checks and previews
 
-Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains ten screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
+Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
 
-Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. Automatic discovery, routines and hub integration remain future work.
+Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. Routine automation, iOS discovery and hub integration remain future work.
+
+## Remote sources
+
+[SmartIR](https://github.com/smartHomeHub/SmartIR/tree/3dca407e3c475b57c02c08b97ae521a4ef0bbf43) ([MIT](assets/SmartIR-LICENSE)) and selected [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB/tree/677dcea60a8bcfb4071062bbb6bf518768505628) contributions ([CC0](assets/Flipper-IRDB-LICENSE)) supply the additional signals. The importer excludes paths and duplicate file contents from the [earlier snapshot](https://github.com/Lucaslhm/Flipper-IRDB/tree/2319685f2cbf0cd3f809609622cade14d24fb819), as well as third-party converted collections.
+
+To rebuild the assets, run [the catalogue builder](tool/catalog.py) with those three extracted directories in order. It writes an index, individually compressed command sets and the model list. The test suite decodes every indexed signal and checks the timing bounds without sending IR.
 
 ## Protocol notes
 

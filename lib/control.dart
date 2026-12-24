@@ -2,7 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
+import 'catalog.dart';
+
 enum Profile {
+  catalog('Saved remote', 'Device', 'Infrared'),
   sony('Sony BRAVIA', 'TV', 'Wi-Fi'),
   lg('LG TV', 'TV', 'Infrared'),
   ac('LG AC', 'Air conditioner', 'Infrared'),
@@ -21,12 +24,22 @@ class Appliance {
     this.address = '',
     this.key = '',
     this.pinned = false,
-  });
+    this.codeId = '',
+    List<String>? shortcuts,
+  }) : shortcuts = shortcuts ?? [];
+  final String codeId;
+  final List<String> shortcuts;
+  CodeSet? get codes => CodeSet.all[codeId];
+  String get label => codes?.label ?? profile.label;
+  String get kind => codes?.kind ?? profile.kind;
+
   final Profile profile;
   final String name, room, address, key;
   bool pinned;
   Map<String, dynamic> toJson() => {
     'profile': profile.name,
+    'codeId': codeId,
+    'shortcuts': shortcuts,
     'name': name,
     'room': room,
     'address': address,
@@ -40,6 +53,8 @@ class Appliance {
     address: m['address'],
     key: m['key'],
     pinned: m['pinned'],
+    codeId: m['codeId'] ?? '',
+    shortcuts: List<String>.from(m['shortcuts'] ?? []),
   );
 }
 
@@ -177,9 +192,23 @@ class Control {
   }) async {
     if (d.profile != Profile.sony) {
       if (!await emitter()) {
-        throw const Failure(
-          'This phone has no supported 38 kHz infrared emitter.',
-        );
+        throw const Failure('This phone has no supported infrared emitter.');
+      }
+      if (d.profile == Profile.catalog) {
+        final commands = await d.codes?.commands();
+        final data = commands?[command];
+        if (data == null) {
+          throw const Failure('Remote unavailable. Choose another model.');
+        }
+        final (hz, times) = packet(data);
+        try {
+          await ir.invokeMethod('sendProfile', {'hz': hz, 'times': times});
+        } on PlatformException {
+          throw Failure(
+            'Cannot send this signal at ${hz / 1000} kHz. Check your emitter.',
+          );
+        }
+        return;
       }
       await ir.invokeMethod(
         'send',
@@ -238,4 +267,46 @@ class Control {
 class Failure implements Exception {
   final String message;
   const Failure(this.message);
+}
+
+// Only accept replies for the requested service. Never follow LOCATION URLs.
+const sonyService = 'urn:schemas-sony-com:service:IRCC:1';
+bool isSonyReply(String ip, String reply) =>
+    privateHost(ip) &&
+    reply.startsWith('HTTP/1.1 200 ') &&
+    reply
+        .split('\r\n')
+        .any(
+          (line) =>
+              line.toLowerCase().startsWith('st:') &&
+              line.substring(3).trim().toLowerCase() ==
+                  sonyService.toLowerCase(),
+        );
+
+Future<List<String>> nearbySony() async {
+  if (!Platform.isAndroid) return [];
+  final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+  final found = <String>{};
+  try {
+    socket.multicastHops = 1;
+    socket.listen((event) {
+      if (event != RawSocketEvent.read) return;
+      final msg = socket.receive();
+      if (msg == null || msg.data.length > 8192 || found.length >= 16) return;
+      if (isSonyReply(msg.address.address, latin1.decode(msg.data))) {
+        found.add(msg.address.address);
+      }
+    }, onError: (Object _) {});
+    socket.send(
+      ascii.encode(
+        'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: $sonyService\r\n\r\n',
+      ),
+      InternetAddress('239.255.255.250'),
+      1900,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 2400));
+    return found.toList()..sort();
+  } finally {
+    socket.close();
+  }
 }

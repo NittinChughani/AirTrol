@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:airtrol/account.dart';
 import 'package:airtrol/control.dart';
 import 'package:airtrol/main.dart';
+import 'package:airtrol/catalog.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,10 @@ class Fake extends Control {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
+    await CodeSet.load();
+    await CodeSet.all.values
+        .firstWhere((e) => e.model == 'BN59-01330C')
+        .commands();
     final dir = Platform.environment['FLUTTER_ROOT'];
     final font = FontLoader('Roboto');
     for (final style in ['Regular', 'Medium', 'Bold', 'Light']) {
@@ -77,9 +82,22 @@ void main() {
         await t.pumpAndSettle();
       }
 
+      Future<void> searchRemote(String query) async {
+        await t.enterText(find.byType(TextField).first, query);
+        await t.pumpAndSettle();
+      }
+
       await snap('start');
       await tap(find.text('Add a device'));
       await snap('models');
+      await tap(find.text('TV'));
+      await snap('brands');
+      await t.scrollUntilVisible(
+        find.text('LG'),
+        210,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tap(find.text('LG'));
       await tap(find.text('LG TV'));
       await t.enterText(find.byType(TextField).first, 'Lounge TV');
       await tap(find.text('Test volume +'));
@@ -91,7 +109,8 @@ void main() {
       await t.pageBack();
       await t.pumpAndSettle();
       await tap(find.byTooltip('Add device'));
-      await tap(find.text('LG AC'));
+      await searchRemote('LG AC');
+      await tap(find.widgetWithText(ListTile, 'LG AC').first);
       await t.enterText(find.byType(TextField).first, 'Bedroom AC');
       await t.enterText(find.byType(TextField).last, 'Bedroom');
       await tap(find.text('Test cooling at 24°C'));
@@ -123,7 +142,8 @@ void main() {
       l.account.email = 'sample@example.invalid';
       for (final p in [Profile.fan, Profile.projector]) {
         await tap(find.byTooltip('Add device'));
-        await tap(find.text(p.label));
+        await searchRemote(p.label);
+        await tap(find.widgetWithText(ListTile, p.label).first);
         await tap(find.text(p == Profile.fan ? 'Test fan light' : 'Test menu'));
         await tap(find.text('Yes'));
         await tap(find.text('Save remote'));
@@ -133,6 +153,31 @@ void main() {
         await t.pageBack();
         await t.pumpAndSettle();
       }
+      await tap(find.byTooltip('Add device'));
+      await searchRemote('Samsung');
+      await snap('samsung');
+      await searchRemote('BN5901330C');
+      await tap(find.text('Samsung BN59-01330C'));
+      await tap(find.text('Choose a test command'));
+      await tap(find.text('Up'));
+      await tap(find.text('Test Up'));
+      await tap(find.text('No'));
+      expect(find.text('Save remote'), findsNothing);
+      await tap(find.text('Test Up'));
+      await tap(find.text('Yes'));
+      await tap(find.text('Save remote'));
+      await tap(find.text('Edit keys'));
+      final before = driver.sent.length;
+      await tap(find.text('Home'));
+      await tap(find.text('Done'));
+      expect(driver.sent.length, before);
+      expect(l.devices.last.shortcuts, ['Home']);
+      await snap('keypad');
+      await tap(find.text('Home'));
+      expect(driver.sent.last, 'Home');
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await tap(find.text('All rooms'));
       await tap(find.text('Devices'));
       await tap(find.text('Lounge TV'));
       t.view.physicalSize = const Size(320, 640);

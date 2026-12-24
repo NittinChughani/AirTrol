@@ -13,7 +13,29 @@ class _SetupState extends State<Setup> {
   final room = TextEditingController(text: 'Living room');
   final address = TextEditingController();
   final secret = TextEditingController();
-  Profile? profile;
+  Choice? choice;
+  String? command;
+  Future<Map<String, String>>? available;
+  void select(Choice c, String ip) {
+    setState(() {
+      FocusScope.of(context).unfocus();
+      choice = c;
+      address.text = ip;
+      name.text = c.entry == null ? c.kind : '${c.brand} ${c.kind}';
+      command = null;
+      available = c.entry?.commands();
+    });
+  }
+
+  void reset() {
+    setState(() {
+      choice = null;
+      verified = false;
+      issue = null;
+      secret.clear();
+    });
+  }
+
   bool ir = false, waiting = false, verified = false;
   String? issue;
   @override
@@ -40,12 +62,13 @@ class _SetupState extends State<Setup> {
   }
 
   Future<void> test() async {
-    final p = profile!;
+    final p = choice!.profile;
     final device = Appliance(
       p,
       name.text.trim(),
       room.text.trim(),
       address: address.text.trim(),
+      codeId: choice!.entry?.id ?? "",
       key: secret.text.trim(),
     );
     setState(() {
@@ -58,6 +81,7 @@ class _SetupState extends State<Setup> {
       }
       if (!verified) {
         await widget.control.send(device, switch (p) {
+          Profile.catalog => command!,
           Profile.fan => 'Light',
           Profile.projector => 'Menu',
           Profile.ac => 'Set',
@@ -69,7 +93,9 @@ class _SetupState extends State<Setup> {
               context: context,
               builder: (c) => AlertDialog(
                 title: Text(
-                  p.kind != 'TV'
+                  p == Profile.catalog
+                      ? 'Did the device respond to “$command”?'
+                      : p.kind != 'TV'
                       ? 'Did the ${p.kind.toLowerCase()} respond?'
                       : 'Did the volume go up?',
                 ),
@@ -109,129 +135,150 @@ class _SetupState extends State<Setup> {
 
   @override
   Widget build(BuildContext context) {
-    final p = profile;
-    return page(context, 'Add device', [
-      if (p == null) ...[
-        const Text('Choose a model', style: heading),
-        gap,
-        Text(
-          'Use the remote that matches your appliance.',
-          style: TextStyle(color: context.sub, fontSize: 16),
-        ),
-        gap,
-        for (final option in Profile.values) ...[
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(vertical: 8),
-            enabled: ir || option == Profile.sony,
-            leading: Icon(option.symbol, size: 28),
-            title: Text(option.label),
-            subtitle: Text(
-              option == Profile.sony
-                  ? 'Wi-Fi · IRCC-IP with a pre-shared key'
-                  : option == Profile.fan
-                  ? 'Infrared · 00 F3 remote'
-                  : option == Profile.projector
-                  ? 'Infrared · W1070 remote'
-                  : option == Profile.ac
-                  ? 'Infrared · LG 28-bit cooling'
-                  : 'Infrared · NEC 04 FB',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => setState(() {
-              profile = option;
-              name.text = option.kind;
-            }),
-          ),
-          Divider(color: context.edge),
-        ],
-        if (!ir) ...[
-          gap,
-          const Text(
-            'Infrared requires a compatible Android phone with a 38 kHz emitter. You can still add a supported Wi-Fi TV.',
-          ),
-        ],
-      ] else ...[
-        Text(p.label, style: heading),
-        gap,
-        TextField(
-          enabled: !waiting,
-          controller: name,
-          maxLength: 38,
-          decoration: const InputDecoration(labelText: 'Device name'),
-        ),
-        gap,
-        TextField(
-          enabled: !waiting,
-          controller: room,
-          maxLength: 30,
-          decoration: const InputDecoration(labelText: 'Room'),
-        ),
-        gap,
-        if (p == Profile.sony) ...[
-          const Text(
-            'On your own BRAVIA, enable IP control with a pre-shared key. Use a trusted home network. This TV protocol sends its key unencrypted over local Wi-Fi.',
-          ),
-          gap,
-          TextField(
-            enabled: !waiting,
-            controller: address,
-            onChanged: (_) => setState(() => verified = false),
-            decoration: const InputDecoration(
-              labelText: 'TV local IPv4 address',
-              hintText: '192.168.1.50',
-            ),
-          ),
-          gap,
-          TextField(
-            enabled: !waiting,
-            controller: secret,
-            obscureText: true,
-            onChanged: (_) => setState(() => verified = false),
-            decoration: const InputDecoration(labelText: 'TV pre-shared key'),
-          ),
-          gap,
-        ] else ...[
-          const Text('Point the infrared emitter at the appliance.'),
-          gap,
-        ],
-        if (issue != null) ...[
-          Text(issue!, style: TextStyle(color: context.accent)),
-          gap,
-        ],
-        FilledButton(
-          onPressed: waiting ? null : test,
-          child: Text(
-            waiting
-                ? 'Please wait…'
-                : verified
-                ? 'Save remote'
-                : p == Profile.fan
-                ? 'Test fan light'
-                : p == Profile.projector
-                ? 'Test menu'
-                : p == Profile.ac
-                ? 'Test cooling at 24°C'
-                : 'Test volume +',
-          ),
-        ),
-        TextButton(
-          onPressed: waiting
+    final c = choice;
+    return IndexedStack(
+      index: c == null ? 0 : 1,
+      children: [
+        Browser(
+          ir,
+          select,
+          c == null
               ? null
-              : () => setState(() {
-                  profile = null;
-                  verified = false;
-                  issue = null;
-                  secret.clear();
-                }),
-          child: const Text('Choose another model'),
+              : waiting
+              ? () {}
+              : reset,
         ),
+        if (c != null) form(c),
       ],
-    ]);
+    );
+  }
+
+  Widget form(Choice choice) {
+    final p = choice.profile;
+    return page(context, 'Add device', [
+      Text(choice.entry?.label ?? p.label, style: heading),
+      gap,
+      TextField(
+        enabled: !waiting,
+        controller: name,
+        maxLength: 38,
+        decoration: const InputDecoration(labelText: 'Device name'),
+      ),
+      gap,
+      TextField(
+        enabled: !waiting,
+        controller: room,
+        maxLength: 30,
+        decoration: const InputDecoration(labelText: 'Room'),
+      ),
+      gap,
+      if (p == Profile.sony) ...[
+        const Text(
+          'On your own BRAVIA, enable IP control with a pre-shared key. Use a trusted home network. This TV protocol sends its key unencrypted over local Wi-Fi.',
+        ),
+        gap,
+        TextField(
+          enabled: !waiting,
+          controller: address,
+          onChanged: (_) => setState(() => verified = false),
+          decoration: const InputDecoration(
+            labelText: 'TV local IPv4 address',
+            hintText: '192.168.1.50',
+          ),
+        ),
+        gap,
+        TextField(
+          enabled: !waiting,
+          controller: secret,
+          obscureText: true,
+          onChanged: (_) => setState(() => verified = false),
+          decoration: const InputDecoration(labelText: 'TV pre-shared key'),
+        ),
+        gap,
+      ] else ...[
+        const Text('Point the infrared emitter at the appliance.'),
+        if (p == Profile.catalog) ...[
+          gap,
+          FutureBuilder<Map<String, String>>(
+            future: available,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Text(
+                  'Could not load the commands. Choose another model.',
+                );
+              }
+              if (!snapshot.hasData) return const LinearProgressIndicator();
+              return OutlinedButton.icon(
+                icon: const Icon(Icons.tune),
+                onPressed: waiting
+                    ? null
+                    : () async {
+                        final picked = await showModalBottomSheet<String>(
+                          context: context,
+                          isScrollControlled: true,
+                          useSafeArea: true,
+                          builder: (c) => FractionallySizedBox(
+                            heightFactor: .8,
+                            child: CommandPicker(snapshot.data!.keys.toList()),
+                          ),
+                        );
+                        if (mounted && picked != null) {
+                          setState(() {
+                            command = picked;
+                            verified = false;
+                            issue = null;
+                          });
+                        }
+                      },
+                label: Text(command ?? 'Choose a test command'),
+              );
+            },
+          ),
+        ],
+        gap,
+      ],
+      if (issue != null) ...[
+        Text(issue!, style: TextStyle(color: context.accent)),
+        gap,
+      ],
+      FilledButton(
+        onPressed: waiting || (p == Profile.catalog && command == null)
+            ? null
+            : test,
+        child: Text(
+          waiting
+              ? 'Please wait…'
+              : verified
+              ? 'Save remote'
+              : p == Profile.catalog
+              ? 'Test ${command ?? 'command'}'
+              : p == Profile.fan
+              ? 'Test fan light'
+              : p == Profile.projector
+              ? 'Test menu'
+              : p == Profile.ac
+              ? 'Test cooling at 24°C'
+              : 'Test volume +',
+        ),
+      ),
+      TextButton(
+        onPressed: waiting ? null : reset,
+        child: const Text('Choose another model'),
+      ),
+    ], onBack: waiting ? () {} : reset);
   }
 }
 
-Widget page(BuildContext c, String title, List<Widget> children) => Scaffold(
-  appBar: AppBar(title: Text(title)),
+Widget page(
+  BuildContext c,
+  String title,
+  List<Widget> children, {
+  VoidCallback? onBack,
+}) => Scaffold(
+  appBar: AppBar(
+    title: Text(title),
+    leading: onBack == null ? null : BackButton(onPressed: onBack),
+  ),
   body: SafeArea(
     child: Center(
       child: ConstrainedBox(

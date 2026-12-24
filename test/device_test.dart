@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:airtrol/account.dart';
 import 'package:airtrol/control.dart';
 import 'package:airtrol/main.dart';
+import 'package:airtrol/catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,17 @@ class NoEmitter extends Control {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(CodeSet.load);
+  test('Discovery only lists private replies for Sony IRCC', () {
+    const reply = 'HTTP/1.1 200 OK\r\nST: $sonyService\r\n';
+    expect(isSonyReply('192.168.1.10', reply), isTrue);
+    expect(isSonyReply('8.8.8.8', reply), isFalse);
+    expect(
+      isSonyReply('192.168.1.10', reply.replaceAll(sonyService, 'ssdp:all')),
+      isFalse,
+    );
+  });
   test('Stored devices retain their room, favorite and connection', () {
     final a = Appliance(
       Profile.sony,
@@ -40,9 +52,12 @@ void main() {
     );
     await tester.tap(find.byTooltip('Add device'));
     await tester.pumpAndSettle();
-    final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
-    expect(tiles.first.enabled, isTrue);
-    expect(tiles.skip(1).every((tile) => !tile.enabled), isTrue);
+    expect(find.textContaining('No infrared emitter'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'BN5901330C');
+    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(find.byType(ListTile)).enabled, isFalse);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sony BRAVIA'));
     await tester.pumpAndSettle();
     expect(find.text('TV local IPv4 address'), findsOneWidget);
