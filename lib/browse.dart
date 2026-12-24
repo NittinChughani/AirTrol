@@ -1,0 +1,345 @@
+part of 'main.dart';
+
+IconData deviceIcon(String kind) => switch (kind) {
+  'TV' => Icons.tv_rounded,
+  'Air conditioner' => Icons.ac_unit_rounded,
+  'Fan' => Icons.wind_power_outlined,
+  'Projector' => Icons.videocam_outlined,
+  'Soundbar' => Icons.surround_sound_outlined,
+  'Speaker' || 'Receiver' || 'Other audio' => Icons.speaker_outlined,
+  'Lighting' => Icons.lightbulb_outline,
+  'Monitor' => Icons.desktop_windows_outlined,
+  'Air purifier' || 'Humidifier' => Icons.air,
+  'Clock' => Icons.schedule,
+  'DVD player' || 'CD player' || 'Blu-ray' => Icons.album_outlined,
+  'Vacuum' => Icons.cleaning_services_outlined,
+  'Photo frame' => Icons.photo_outlined,
+  _ => Icons.settings_remote_outlined,
+};
+
+class Choice {
+  const Choice(this.profile, this.brand, this.detail, [this.entry]);
+  final Profile profile;
+  final String brand, detail;
+  final CodeSet? entry;
+  String get kind => entry?.kind ?? profile.kind;
+  String get title => entry?.model ?? profile.label;
+  String get info =>
+      entry == null ? detail : 'Infrared · ${entry!.count} commands';
+}
+
+final choices = [
+  const Choice(Profile.sony, 'Sony', 'Wi-Fi · Pre-shared key'),
+  const Choice(Profile.lg, 'LG', 'Infrared · NEC 04 FB'),
+  const Choice(Profile.ac, 'LG', 'Infrared · 28-bit cooling'),
+  const Choice(Profile.fan, 'Atomberg', 'Infrared · 00 F3'),
+  const Choice(Profile.projector, 'BenQ', 'Infrared · W1070'),
+  for (final e in CodeSet.all.values) Choice(Profile.catalog, e.brand, '', e),
+];
+String normalized(String s) =>
+    s.toLowerCase().replaceAll(RegExp(r'[\s.\-_/]+'), '');
+bool matches(String s, String query) {
+  final target = normalized(s);
+  return query
+      .trim()
+      .split(RegExp(r'\s+'))
+      .every((word) => target.contains(normalized(word)));
+}
+
+class Browser extends StatefulWidget {
+  const Browser(this.ir, this.choose, this.closeForm, {super.key});
+  final bool ir;
+  final VoidCallback? closeForm;
+  final void Function(Choice, String) choose;
+  @override
+  State<Browser> createState() => _BrowserState();
+}
+
+class _BrowserState extends State<Browser> {
+  String? kind, brand;
+  final search = TextEditingController();
+  final scroll = ScrollController();
+  List<String> found = [];
+  bool scanning = false;
+  bool get top => kind == null;
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isAndroid) scan();
+  }
+
+  Future<void> scan() async {
+    if (scanning) return;
+    setState(() => scanning = true);
+    try {
+      found = await nearbySony();
+    } catch (_) {
+      found = [];
+    }
+    if (mounted) setState(() => scanning = false);
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void change(String? type, String? maker) {
+    search.clear();
+    FocusScope.of(context).unfocus();
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() {
+      kind = type;
+      brand = maker;
+    });
+  }
+
+  String brandCount(String type) {
+    final count = choices
+        .where((c) => c.kind == type)
+        .map((c) => c.brand)
+        .toSet()
+        .length;
+    return count == 1 ? '1 brand' : '$count brands';
+  }
+
+  void back() {
+    if (top) {
+      Navigator.pop(context);
+      return;
+    }
+    change(brand == null ? null : kind, null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = search.text.trim();
+    final filtered = choices
+        .where(
+          (c) => (top || c.kind == kind) && (brand == null || c.brand == brand),
+        )
+        .toList();
+    final brands = filtered.map((c) => c.brand).toSet().toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final kinds = {
+      'TV',
+      'Air conditioner',
+      'Fan',
+      'Projector',
+      'Soundbar',
+      'Speaker',
+      ...choices.map((c) => c.kind),
+    }.toList();
+    final rows = <Widget>[];
+    Widget row(
+      String title,
+      String subtitle,
+      IconData icon,
+      VoidCallback? tap, {
+      bool active = false,
+    }) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      minVerticalPadding: 12,
+      leading: Icon(icon, color: active ? context.accent : context.sub),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+      ),
+      subtitle: subtitle.isEmpty
+          ? null
+          : Text(subtitle, style: TextStyle(color: context.sub)),
+      trailing: Icon(
+        tap == null ? Icons.info_outline : Icons.chevron_right,
+        color: context.sub,
+        size: 21,
+      ),
+      onTap: tap,
+      enabled: tap != null,
+    );
+    if (top && q.isEmpty) {
+      rows.addAll([
+        gap,
+        Row(
+          children: [
+            Text(
+              'Local Wi-Fi',
+              style: TextStyle(
+                color: context.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Spacer(),
+            if (Platform.isAndroid)
+              IconButton(
+                tooltip: 'Search again',
+                onPressed: scanning ? null : scan,
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
+        ),
+        for (final ip in found)
+          row(
+            'BRAVIA candidate',
+            ip,
+            Icons.wifi,
+            () => widget.choose(choices.first, ip),
+            active: true,
+          ),
+        row(
+          'Sony BRAVIA',
+          scanning ? 'Looking for nearby TVs…' : 'Enter TV address and key',
+          Icons.wifi,
+          () => widget.choose(choices.first, ''),
+        ),
+        Divider(color: context.edge, height: 26),
+        Text(
+          'Browse by device',
+          style: TextStyle(color: context.accent, fontWeight: FontWeight.w600),
+        ),
+        for (final k in kinds)
+          row(k, brandCount(k), deviceIcon(k), () => change(k, null)),
+      ]);
+    } else if (!top && brand == null && q.isEmpty) {
+      String initial = '';
+      for (final b in brands) {
+        final letter = b[0].toUpperCase();
+        if (initial != letter) {
+          initial = letter;
+          rows.add(
+            Padding(
+              padding: const EdgeInsets.only(top: 18, bottom: 5),
+              child: Text(
+                letter,
+                style: TextStyle(
+                  color: context.accent,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          );
+        }
+        final count = filtered.where((c) => c.brand == b).length;
+        rows.add(
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              b,
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w500),
+            ),
+            trailing: Text(
+              '$count  ›',
+              style: TextStyle(color: context.sub, fontSize: 17),
+            ),
+            onTap: () => change(kind, b),
+          ),
+        );
+        rows.add(Divider(height: 1, color: context.edge));
+      }
+    } else {
+      for (final c in filtered.where(
+        (c) => matches('${c.brand} ${c.title} ${c.kind} ${c.detail}', q),
+      )) {
+        final ok = widget.ir || c.profile == Profile.sony;
+        rows.add(
+          row(
+            brand == null && c.entry != null ? c.entry!.label : c.title,
+            '${c.kind} · ${c.info}',
+            deviceIcon(c.kind),
+            ok ? () => widget.choose(c, '') : null,
+          ),
+        );
+        rows.add(Divider(height: 1, color: context.edge));
+      }
+      if (rows.isEmpty) {
+        rows.add(
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Text(
+              'No matching remotes. Try a shorter model number or a brand.',
+            ),
+          ),
+        );
+      }
+    }
+    return PopScope<Appliance>(
+      canPop: top && widget.closeForm == null,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) (widget.closeForm ?? back)();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: BackButton(onPressed: back),
+          title: Text(
+            top
+                ? 'Add device'
+                : brand == null
+                ? kind!
+                : '$kind · Models',
+          ),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: ListView.builder(
+                controller: scroll,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                itemCount: rows.length + 1,
+                itemBuilder: (c, i) => i == 0
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            brand ??
+                                (top ? 'Find your remote' : 'Choose a brand'),
+                            style: heading,
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            brand == null
+                                ? '${brands.length} brands · ${filtered.length} profiles'
+                                : 'Match the model on your device or remote.',
+                            style: TextStyle(color: context.sub, fontSize: 16),
+                          ),
+                          gap,
+                          TextField(
+                            controller: search,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.search),
+                              hintText: brand == null
+                                  ? 'Brand or model number'
+                                  : 'Model number',
+                              suffixIcon: q.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear search',
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () => setState(search.clear),
+                                    ),
+                            ),
+                          ),
+                          if (!widget.ir) ...[
+                            gap,
+                            Text(
+                              'No infrared emitter detected. You can browse infrared profiles and connect a compatible Wi-Fi TV.',
+                              style: TextStyle(color: context.sub),
+                            ),
+                          ],
+                          if (!top || q.isNotEmpty) gap,
+                        ],
+                      )
+                    : rows[i - 1],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -14,18 +14,21 @@ class MainActivity : FlutterActivity() {
             io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
             try {
-                val available = manager?.hasIrEmitter() == true &&
-                    manager.carrierFrequencies?.any { 38000 in it.minFrequency..it.maxFrequency } == true
+                val available = manager?.hasIrEmitter() == true
                 when (call.method) {
                     "available" -> result.success(available)
-                    "send" -> {
-                        val pulses = call.arguments as? List<*>
+                    "send", "sendProfile" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val hz = if (call.method == "send") 38000 else args?.get("hz") as? Int ?: 0
+                        val supported = hz in 30000..56000 &&
+                            manager?.carrierFrequencies?.any { hz in it.minFrequency..it.maxFrequency } == true
+                        val pulses = (if (call.method == "send") call.arguments else args?.get("times")) as? List<*>
                         val times = pulses?.mapNotNull { it as? Int }
-                        if (!available || times == null || times.size != pulses.size ||
-                            times.size !in 3..511 || times.any { it !in 1..100000 } || times.sum() > 1000000) {
+                        if (!available || !supported || times == null || times.size != pulses.size ||
+                            times.size !in 7..2047 || times.any { it !in 1..150000 } || times.sum() >= 1500000) {
                             result.error("IR", "Unsupported transmitter or pattern", null)
                         } else {
-                            manager!!.transmit(38000, times.toIntArray())
+                            manager!!.transmit(hz, times.toIntArray())
                             result.success(null)
                         }
                     }
