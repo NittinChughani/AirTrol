@@ -1,0 +1,241 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/services.dart';
+
+enum Profile {
+  sony('Sony BRAVIA', 'TV', 'Wi-Fi'),
+  lg('LG TV', 'TV', 'Infrared'),
+  ac('LG AC', 'Air conditioner', 'Infrared'),
+  fan('Atomberg fan', 'Fan', 'Infrared'),
+  projector('BenQ W1070', 'Projector', 'Infrared');
+
+  final String label, kind, link;
+  const Profile(this.label, this.kind, this.link);
+}
+
+class Appliance {
+  Appliance(
+    this.profile,
+    this.name,
+    this.room, {
+    this.address = '',
+    this.key = '',
+    this.pinned = false,
+  });
+  final Profile profile;
+  final String name, room, address, key;
+  bool pinned;
+  Map<String, dynamic> toJson() => {
+    'profile': profile.name,
+    'name': name,
+    'room': room,
+    'address': address,
+    'key': key,
+    'pinned': pinned,
+  };
+  factory Appliance.read(Map m) => Appliance(
+    Profile.values.byName(m['profile']),
+    m['name'],
+    m['room'],
+    address: m['address'],
+    key: m['key'],
+    pinned: m['pinned'],
+  );
+}
+
+bool privateHost(String host) {
+  final ip = InternetAddress.tryParse(host);
+  if (ip == null || ip.type != InternetAddressType.IPv4 || host != ip.address) {
+    return false;
+  }
+  final b = ip.rawAddress;
+  return b[0] == 10 ||
+      (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+      (b[0] == 192 && b[1] == 168);
+}
+
+const _lg = {
+  'Power': 8,
+  'Input': 11,
+  'Volume up': 2,
+  'Volume down': 3,
+  'Mute': 9,
+  'Channel up': 0,
+  'Channel down': 1,
+  'Up': 64,
+  'Down': 65,
+  'Left': 7,
+  'Right': 6,
+  'OK': 68,
+  'Back': 40,
+  'Home': 124,
+  'Options': 67,
+};
+// NEC extended bytes from CC0 Flipper-IRDB captures linked in README.
+const _atomberg = {
+  'Power': 0x91,
+  '1': 0x8b,
+  '2': 0x90,
+  '3': 0x8a,
+  '4': 0x93,
+  '5': 0x88,
+  'Boost': 0x8f,
+  'Light': 0x97,
+  'Sleep': 0x8e,
+  'Timer': 0x96,
+};
+const _benq = {
+  'On': 0x4f,
+  'Off': 0x4e,
+  'Source': 4,
+  'Menu': 15,
+  'Up': 11,
+  'Down': 12,
+  'Left': 13,
+  'Right': 14,
+  'OK': 16,
+  'HDMI 1': 0x58,
+  'HDMI 2': 0x59,
+  'Aspect': 0x13,
+};
+const _sony = {
+  'Power': 'AQAAAAEAAAAV',
+  'Input': 'AQAAAAEAAAAl',
+  'Volume up': 'AQAAAAEAAAAS',
+  'Volume down': 'AQAAAAEAAAAT',
+  'Mute': 'AQAAAAEAAAAU',
+  'Channel up': 'AQAAAAEAAAAQ',
+  'Channel down': 'AQAAAAEAAAAR',
+  'Up': 'AQAAAAEAAAB0',
+  'Down': 'AQAAAAEAAAB1',
+  'Left': 'AQAAAAEAAAA0',
+  'Right': 'AQAAAAEAAAAz',
+  'OK': 'AQAAAAEAAABl',
+  'Back': 'AgAAAJcAAAAj',
+  'Home': 'AQAAAAEAAABg',
+  'Options': 'AgAAAJcAAAA2',
+};
+
+int climateFrame(int temp, int fan) {
+  RangeError.checkValueInInterval(temp, 16, 30);
+  if (![0, 2, 4, 5].contains(fan)) throw ArgumentError('Fan speed');
+  final t = temp - 15;
+  return 0x8800000 | (t << 8) | (fan << 4) | ((t + fan) & 15);
+}
+
+List<int> waveform(
+  Profile profile,
+  String command, {
+  int temp = 24,
+  int fan = 5,
+}) {
+  if (profile != Profile.ac) {
+    final (address, keys) = switch (profile) {
+      Profile.lg => ([4, 251], _lg),
+      Profile.fan => ([0, 0xf3], _atomberg),
+      Profile.projector => ([0, 0x30], _benq),
+      _ => throw ArgumentError(profile),
+    };
+    final code = keys[command];
+    if (code == null) throw ArgumentError(command);
+    // Send bytes in wire order, least significant bit first.
+    return [
+      9000,
+      4500,
+      for (final byte in [...address, code, 255 - code])
+        for (int bit = 0; bit < 8; bit++) ...[
+          560,
+          byte & (1 << bit) == 0 ? 560 : 1690,
+        ],
+      560,
+    ];
+  }
+  if (profile != Profile.ac || !['Off', 'Set'].contains(command)) {
+    throw ArgumentError(command);
+  }
+  final word = command == 'Off' ? 0x88C0051 : climateFrame(temp, fan);
+  return [
+    8500,
+    4250,
+    for (int bit = 27; bit >= 0; bit--) ...[
+      550,
+      word & (1 << bit) == 0 ? 550 : 1600,
+    ],
+    550,
+  ];
+}
+
+class Control {
+  static const ir = MethodChannel('airtrol/infrared');
+  Future<bool> emitter() async =>
+      Platform.isAndroid && (await ir.invokeMethod<bool>('available') ?? false);
+  Future<void> send(
+    Appliance d,
+    String command, {
+    int temp = 24,
+    int fan = 5,
+  }) async {
+    if (d.profile != Profile.sony) {
+      if (!await emitter()) {
+        throw const Failure(
+          'This phone has no supported 38 kHz infrared emitter.',
+        );
+      }
+      await ir.invokeMethod(
+        'send',
+        waveform(d.profile, command, temp: temp, fan: fan),
+      );
+      return;
+    }
+    final code = _sony[command];
+    if (code == null || !privateHost(d.address) || d.key.isEmpty) {
+      throw const Failure('Check your TV address and key.');
+    }
+    final client = HttpClient();
+    client.connectionTimeout = const Duration(seconds: 3);
+    client.findProxy = (_) => 'DIRECT';
+    try {
+      final req = await client.postUrl(Uri.http(d.address, '/sony/IRCC'));
+      req.followRedirects = false;
+      req.headers.set('X-Auth-PSK', d.key);
+      req.headers.set(
+        'SOAPACTION',
+        '"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC"',
+      );
+      req.headers.contentType = ContentType('text', 'xml', charset: 'utf-8');
+      req.write(
+        '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:X_SendIRCC xmlns:u="urn:schemas-sony-com:service:IRCC:1"><IRCCCode>AAAA${code}Aw==</IRCCCode></u:X_SendIRCC></s:Body></s:Envelope>',
+      );
+      final response = await req.close().timeout(const Duration(seconds: 4));
+      if (response.statusCode == 403 || response.statusCode == 401) {
+        throw const Failure(
+          'Check the TV pre-shared key and IP control setting.',
+        );
+      }
+      int length = 0;
+      final body = await response
+          .map((chunk) {
+            length += chunk.length;
+            if (length > 65536) {
+              throw const Failure('Unexpected TV response. Check the address.');
+            }
+            return chunk;
+          })
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 3));
+      if (response.statusCode != 200 || !body.contains('X_SendIRCCResponse')) {
+        throw const Failure(
+          'TV did not accept this command. Check IRCC-IP support.',
+        );
+      }
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+class Failure implements Exception {
+  final String message;
+  const Failure(this.message);
+}
