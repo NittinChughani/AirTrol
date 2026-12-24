@@ -4,6 +4,10 @@ Control through the air.
 
 AirTrol is a Flutter remote for Android and iOS. This first development build stores remotes on the phone. GitHub Pages hosts a screenshot gallery only.
 
+![Home screen, television and cooling remotes](docs/screens.png)
+
+[Browse the mobile screens](https://nittinchughani.github.io/AirTrol/)
+
 ## Device support
 
 | Profile | Connection | Controls |
@@ -11,6 +15,8 @@ AirTrol is a Flutter remote for Android and iOS. This first development build st
 | Sony BRAVIA with IRCC-IP | Local Wi-Fi on iOS or Android | Navigation, volume, channel, input and power |
 | LG TV, NEC 04 FB | Android 38 kHz emitter | Directional pad, volume, channel and TV keys |
 | LG 28-bit AC | Android 38 kHz emitter | Cooling from 16 to 30 °C, four fan settings and off |
+| Atomberg fan, 00 F3 | Android 38 kHz emitter | Five speeds, boost, light, sleep, timer and power |
+| BenQ W1070 | Android 38 kHz emitter | Menu, direction, input, aspect and power |
 
 These profiles need validation on real appliances. Each setup sends one command at your request and asks you to confirm the response. An IR transmission cannot confirm appliance state. AC values describe the next command. The power icon on the AC screen sends Off.
 
@@ -25,12 +31,13 @@ Guests can add two devices. A free Neon Auth account allows additional devices. 
 
 ## Checks and previews
 
-Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains eight screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
+Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains ten screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
 
-Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. Fan and projector profiles, discovery, routines and hub integration remain future work.
+Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. Automatic discovery, routines and hub integration remain future work.
 
 ## Protocol notes
 
 - [Android ConsumerIrManager](https://developer.android.com/reference/android/hardware/ConsumerIrManager)
 - [Sony IRCC-IP](https://pro-bravia.sony.net/remote-display-control/ircc-ip/)
 - [LG signal reference](https://github.com/crankyoldgit/IRremoteESP8266/blob/master/src/ir_LG.h)
+- [Atomberg fan capture](https://github.com/Lucaslhm/Flipper-IRDB/blob/main/Fans/Atomberg/Atomberg_fan.ir) and [BenQ projector capture](https://github.com/Lucaslhm/Flipper-IRDB/blob/main/Projectors/BenQ/BenQ_W1070.ir) from CC0 Flipper-IRDB

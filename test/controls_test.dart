@@ -3,6 +3,22 @@ import 'package:airtrol/account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('NEC extended commands preserve address and inverse byte', () {
+    int decode(List<int> pattern) {
+      int result = 0;
+      for (int bit = 0; bit < 32; bit++) {
+        if (pattern[3 + bit * 2] > 1000) {
+          result |= 1 << bit;
+        }
+      }
+      return result;
+    }
+
+    expect(decode(waveform(Profile.projector, 'Menu')), 0xf00f3000);
+    expect(decode(waveform(Profile.fan, 'Light')), 0x6897f300);
+    expect(() => waveform(Profile.fan, 'HDMI 2'), throwsArgumentError);
+  });
+
   test('Sony commands only target private IPv4 addresses', () {
     for (final host in [
       '127.0.0.1',

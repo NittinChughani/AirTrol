@@ -52,6 +52,15 @@ extension ColorsForRoom on BuildContext {
   }
 }
 
+extension ProfileIcon on Profile {
+  IconData get symbol => switch (this) {
+    Profile.fan => Icons.wind_power_outlined,
+    Profile.projector => Icons.videocam_outlined,
+    Profile.ac => Icons.ac_unit_rounded,
+    _ => Icons.tv_rounded,
+  };
+}
+
 class AirTrol extends StatefulWidget {
   final Library data;
   final Control control;
@@ -240,11 +249,7 @@ class _HomeState extends State<Home> {
 
   Widget device(Appliance d) => ListTile(
     contentPadding: EdgeInsets.zero,
-    leading: Icon(
-      d.profile == Profile.ac ? Icons.ac_unit_rounded : Icons.tv_rounded,
-      color: context.fg,
-      size: 30,
-    ),
+    leading: Icon(d.profile.symbol, color: context.fg, size: 30),
     title: Text(
       d.name,
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
@@ -280,7 +285,10 @@ class _HomeState extends State<Home> {
     final content = <Widget>[
       Row(
         children: [
-          Icon(Icons.change_history_rounded, color: context.accent, size: 30),
+          CustomPaint(
+            size: const Size.square(30),
+            painter: BrandMark(context.accent, context.fg),
+          ),
           const SizedBox(width: 5),
           const Text(
             'AirTrol',
@@ -411,7 +419,9 @@ class _HomeState extends State<Home> {
         const SizedBox(height: 10),
         AspectRatio(
           aspectRatio: 1.58,
-          child: CustomPaint(painter: Product(profile == Profile.ac)),
+          child: profile == Profile.fan || profile == Profile.projector
+              ? Icon(profile.symbol, size: 148, color: context.accent)
+              : CustomPaint(painter: Product(profile == Profile.ac)),
         ),
         gap,
         FilledButton.icon(
@@ -575,4 +585,28 @@ class Product extends CustomPainter {
 
   @override
   bool shouldRepaint(Product old) => old.ac != ac;
+}
+
+class BrandMark extends CustomPainter {
+  final Color accent, dot;
+  const BrandMark(this.accent, this.dot);
+  @override
+  void paint(Canvas c, Size size) {
+    c.drawPath(
+      Path()
+        ..moveTo(3, 25)
+        ..lineTo(15, 3)
+        ..lineTo(27, 25),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 4
+        ..color = accent,
+    );
+    c.drawCircle(const Offset(15, 21), 3.5, Paint()..color = dot);
+  }
+
+  @override
+  bool shouldRepaint(BrandMark old) => old.accent != accent || old.dot != dot;
 }

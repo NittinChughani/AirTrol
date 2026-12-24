@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 enum Profile {
   sony('Sony BRAVIA', 'TV', 'Wi-Fi'),
   lg('LG TV', 'TV', 'Infrared'),
-  ac('LG AC', 'Air conditioner', 'Infrared');
+  ac('LG AC', 'Air conditioner', 'Infrared'),
+  fan('Atomberg fan', 'Fan', 'Infrared'),
+  projector('BenQ W1070', 'Projector', 'Infrared');
 
   final String label, kind, link;
   const Profile(this.label, this.kind, this.link);
@@ -69,6 +71,33 @@ const _lg = {
   'Home': 124,
   'Options': 67,
 };
+// NEC extended bytes from CC0 Flipper-IRDB captures linked in README.
+const _atomberg = {
+  'Power': 0x91,
+  '1': 0x8b,
+  '2': 0x90,
+  '3': 0x8a,
+  '4': 0x93,
+  '5': 0x88,
+  'Boost': 0x8f,
+  'Light': 0x97,
+  'Sleep': 0x8e,
+  'Timer': 0x96,
+};
+const _benq = {
+  'On': 0x4f,
+  'Off': 0x4e,
+  'Source': 4,
+  'Menu': 15,
+  'Up': 11,
+  'Down': 12,
+  'Left': 13,
+  'Right': 14,
+  'OK': 16,
+  'HDMI 1': 0x58,
+  'HDMI 2': 0x59,
+  'Aspect': 0x13,
+};
 const _sony = {
   'Power': 'AQAAAAEAAAAV',
   'Input': 'AQAAAAEAAAAl',
@@ -100,14 +129,20 @@ List<int> waveform(
   int temp = 24,
   int fan = 5,
 }) {
-  if (profile == Profile.lg) {
-    final code = _lg[command];
+  if (profile != Profile.ac) {
+    final (address, keys) = switch (profile) {
+      Profile.lg => ([4, 251], _lg),
+      Profile.fan => ([0, 0xf3], _atomberg),
+      Profile.projector => ([0, 0x30], _benq),
+      _ => throw ArgumentError(profile),
+    };
+    final code = keys[command];
     if (code == null) throw ArgumentError(command);
-    // LG TV uses NEC extended address 04 FB, least significant bit first.
+    // Send bytes in wire order, least significant bit first.
     return [
       9000,
       4500,
-      for (final byte in [4, 251, code, 255 - code])
+      for (final byte in [...address, code, 255 - code])
         for (int bit = 0; bit < 8; bit++) ...[
           560,
           byte & (1 << bit) == 0 ? 560 : 1690,
@@ -156,7 +191,9 @@ class Control {
     if (code == null || !privateHost(d.address) || d.key.isEmpty) {
       throw const Failure('Check your TV address and key.');
     }
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+    final client = HttpClient();
+    client.connectionTimeout = const Duration(seconds: 3);
+    client.findProxy = (_) => 'DIRECT';
     try {
       final req = await client.postUrl(Uri.http(d.address, '/sony/IRCC'));
       req.followRedirects = false;
@@ -175,7 +212,15 @@ class Control {
           'Check the TV pre-shared key and IP control setting.',
         );
       }
+      int length = 0;
       final body = await response
+          .map((chunk) {
+            length += chunk.length;
+            if (length > 65536) {
+              throw const Failure('Unexpected TV response. Check the address.');
+            }
+            return chunk;
+          })
           .transform(utf8.decoder)
           .join()
           .timeout(const Duration(seconds: 3));

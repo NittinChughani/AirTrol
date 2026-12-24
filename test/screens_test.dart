@@ -116,6 +116,25 @@ void main() {
       await snap('ceramic');
       await tap(find.text('Open remote'));
       await snap('light');
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await tap(find.text('Settings'));
+      await tap(find.text('Ceramic light theme'));
+      l.account.email = 'sample@example.invalid';
+      for (final p in [Profile.fan, Profile.projector]) {
+        await tap(find.byTooltip('Add device'));
+        await tap(find.text(p.label));
+        await tap(find.text(p == Profile.fan ? 'Test fan light' : 'Test menu'));
+        await tap(find.text('Yes'));
+        await tap(find.text('Save remote'));
+        await snap(p.name);
+        await tap(find.text(p == Profile.fan ? 'Boost' : 'HDMI 1'));
+        expect(driver.sent.last, p == Profile.fan ? 'Boost' : 'HDMI 1');
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+      await tap(find.text('Devices'));
+      await tap(find.text('Lounge TV'));
       t.view.physicalSize = const Size(320, 640);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);

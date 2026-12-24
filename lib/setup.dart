@@ -57,18 +57,20 @@ class _SetupState extends State<Setup> {
         throw const Failure('Enter a name and room.');
       }
       if (!verified) {
-        await widget.control.send(
-          device,
-          p == Profile.ac ? 'Set' : 'Volume up',
-        );
+        await widget.control.send(device, switch (p) {
+          Profile.fan => 'Light',
+          Profile.projector => 'Menu',
+          Profile.ac => 'Set',
+          _ => 'Volume up',
+        });
         if (!mounted) return;
         verified =
             await showDialog<bool>(
               context: context,
               builder: (c) => AlertDialog(
                 title: Text(
-                  p == Profile.ac
-                      ? 'Did the AC respond?'
+                  p.kind != 'TV'
+                      ? 'Did the ${p.kind.toLowerCase()} respond?'
                       : 'Did the volume go up?',
                 ),
                 content: const Text(
@@ -121,14 +123,15 @@ class _SetupState extends State<Setup> {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             enabled: ir || option == Profile.sony,
-            leading: Icon(
-              option == Profile.ac ? Icons.ac_unit : Icons.tv,
-              size: 28,
-            ),
+            leading: Icon(option.symbol, size: 28),
             title: Text(option.label),
             subtitle: Text(
               option == Profile.sony
                   ? 'Wi-Fi · IRCC-IP with a pre-shared key'
+                  : option == Profile.fan
+                  ? 'Infrared · 00 F3 remote'
+                  : option == Profile.projector
+                  ? 'Infrared · W1070 remote'
                   : option == Profile.ac
                   ? 'Infrared · LG 28-bit cooling'
                   : 'Infrared · NEC 04 FB',
@@ -202,6 +205,10 @@ class _SetupState extends State<Setup> {
                 ? 'Please wait…'
                 : verified
                 ? 'Save remote'
+                : p == Profile.fan
+                ? 'Test fan light'
+                : p == Profile.projector
+                ? 'Test menu'
                 : p == Profile.ac
                 ? 'Test cooling at 24°C'
                 : 'Test volume +',

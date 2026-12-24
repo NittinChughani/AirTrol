@@ -186,6 +186,21 @@ class _RemoteState extends State<Remote> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final ac = item.profile == Profile.ac;
+    final isFan = item.profile == Profile.fan;
+    final projector = item.profile == Profile.projector;
+    Widget group(List<String> actions) => Wrap(
+      spacing: 10,
+      runSpacing: 14,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final a in actions)
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(78, 54)),
+            onPressed: () => fire(a),
+            child: Text(a),
+          ),
+      ],
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -216,13 +231,42 @@ class _RemoteState extends State<Remote> {
                       ),
                     ),
                     space,
-                    key(ac ? 'Off' : 'Power', Icons.power_settings_new_rounded),
+                    if (!projector)
+                      key(
+                        ac ? 'Off' : 'Power',
+                        Icons.power_settings_new_rounded,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 26),
-                dial(ac),
+                if (!isFan) dial(ac),
                 gap,
-                if (ac) ...[
+                if (isFan) ...[
+                  Icon(
+                    Icons.wind_power_outlined,
+                    color: context.accent,
+                    size: 126,
+                  ),
+                  gap,
+                  Center(
+                    child: Text(
+                      'Fan speed',
+                      style: TextStyle(color: context.sub),
+                    ),
+                  ),
+                  gap,
+                  group(['1', '2', '3', '4', '5', 'Boost']),
+                  gap,
+                  Divider(color: context.edge),
+                  gap,
+                  group(['Light', 'Timer', 'Sleep']),
+                ] else if (projector) ...[
+                  group(['Menu', 'Source', 'Aspect']),
+                  gap,
+                  group(['HDMI 1', 'HDMI 2']),
+                  gap,
+                  group(['On', 'Off']),
+                ] else if (ac) ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -296,7 +340,7 @@ class _RemoteState extends State<Remote> {
                     feedback ??
                         (item.profile == Profile.sony
                             ? 'Local Wi-Fi   /   IRCC-IP'
-                            : 'Point the top of your phone at the ${ac ? 'AC' : 'TV'}.'),
+                            : 'Point the top of your phone at the ${item.profile.kind}.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, color: context.sub),
                   ),

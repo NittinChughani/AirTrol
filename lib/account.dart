@@ -18,6 +18,8 @@ class Account {
         Uri.parse('$endpoint/$path'),
       );
       request.followRedirects = false;
+      // Use the managed auth service origin for native JSON requests.
+      request.headers.set('Origin', Uri.parse(endpoint).origin);
       if (cookie != null) request.headers.set(HttpHeaders.cookieHeader, cookie);
       if (data != null) {
         request.headers.contentType = ContentType.json;
@@ -41,8 +43,9 @@ class Account {
               : 'Check your email and password. Verify your email if requested.',
         );
       }
+      if (path == 'sign-out') return null;
       final body = jsonDecode(raw) as Map?;
-      if (path.startsWith('sign-')) {
+      if (path == 'sign-up/email' || path == 'sign-in/email') {
         final values = response.cookies.where(
           (c) => c.name.contains('session_token') && c.value.isNotEmpty,
         );
