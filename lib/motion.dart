@@ -192,12 +192,25 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
         if (!widget.data.preview) {
           await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
         }
-        if (mounted && !MediaQuery.disableAnimationsOf(context)) anim.forward();
+        bool nativeAssembly = false;
+        if (!widget.data.preview && Platform.isAndroid) {
+          try {
+            nativeAssembly = await Library.launch.invokeMethod<bool>('animatedSplash') ?? false;
+          } on PlatformException {
+            // Older hosts use the complete Flutter sequence.
+          } on MissingPluginException {
+            // No native animation.
+          }
+        }
+        if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+          // Android 12 and later already assembled the four directions while
+          // the engine started. Continue with the center pulse and wordmark.
+          anim.forward(from: nativeAssembly ? .37 : 0);
+        }
       });
     }
     if (MediaQuery.disableAnimationsOf(context)) {
       anim.value = 1;
-
     }
   }
 
@@ -228,13 +241,13 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            if (t >= .79)
+            if (ready || t >= .79)
               failed
                   ? const Center(
                       child: Text('Unlock your phone and restart AirTrol.'),
                     )
                   : ready
-                  ? child!
+                  ? IgnorePointer(ignoring: t < 1, child: child!)
                   : const SafeArea(child: Skeleton()),
             if (t < 1)
               IgnorePointer(

@@ -188,5 +188,8 @@ jobs:
         if: always()
         with:
           name: Android launch
-          path: /tmp/launch.mp4
+          path: |
+            /tmp/launch.mp4
+            /tmp/ceramic.png
+            /tmp/light-home.png
           retention-days: 5

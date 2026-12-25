@@ -74,7 +74,7 @@ Use **Continue with Google** in the system browser, then return to the app. Emai
 
 Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
 
-Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. BRAVIA discovery on iOS still requires manual entry.
+Before a store launch, verify account signup and recovery, provide account deletion and test physical remotes, local networking and secure storage on each platform. BRAVIA discovery on iOS still requires manual entry.
 
 The first launch animation runs for 1.5 seconds and respects system reduced motion. The gallery includes [a recording from the Flutter tests](https://nittinchughani.github.io/AirTrol/launch.png). Exo 2 is bundled under the [SIL Open Font License](assets/Exo2-OFL.txt).
 

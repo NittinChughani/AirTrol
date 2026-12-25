@@ -22,3 +22,24 @@ grep -q 'Add a device' /tmp/window.xml
 grep -q 'Routines' /tmp/window.xml
 grep -q 'Profile' /tmp/window.xml
 echo 'Release launch reached the four-tab Home screen.'
+tap_label() {
+  adb shell uiautomator dump /sdcard/window.xml
+  adb pull /sdcard/window.xml /tmp/window.xml
+  read -r x y < <(python3 - "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+for node in ET.parse('/tmp/window.xml').iter('node'):
+    if sys.argv[1] in node.get('content-desc','').splitlines():
+        l,t,r,b = map(int, re.findall(r'\d+', node.get('bounds')))
+        print((l+r)//2, (t+b)//2)
+        break
+PY
+  )
+  adb shell input tap "$x" "$y"
+  sleep 2
+}
+tap_label Profile
+tap_label "Ceramic light theme"
+adb exec-out screencap -p > /tmp/ceramic.png
+tap_label Home
+adb exec-out screencap -p > /tmp/light-home.png
+adb shell pidof "$package"

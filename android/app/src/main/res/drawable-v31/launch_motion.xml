@@ -1,0 +1,65 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="288dp" android:height="288dp"
+            android:viewportWidth="136" android:viewportHeight="136">
+            <group android:translateX="14" android:translateY="14">
+                <group android:name="north">
+                    <path android:fillColor="#F15B3D" android:pathData="M51,25 Q54,22 57,25 L66,34 Q69,39 63,39 H45 Q39,39 42,34 Z" />
+                </group>
+                <group android:name="south">
+                    <path android:fillColor="#F15B3D" android:pathData="M51,83 Q54,86 57,83 L66,74 Q69,69 63,69 H45 Q39,69 42,74 Z" />
+                </group>
+                <group android:name="west">
+                    <path android:fillColor="#F3EFE5" android:pathData="M25,51 Q22,54 25,57 L34,66 Q39,69 39,63 V45 Q39,39 34,42 Z" />
+                </group>
+                <group android:name="east">
+                    <path android:fillColor="#F3EFE5" android:pathData="M83,51 Q86,54 83,57 L74,66 Q69,69 69,63 V45 Q69,39 74,42 Z" />
+                </group>
+                <group android:name="center" android:pivotX="54" android:pivotY="54">
+                    <path android:fillColor="#F15B3D" android:pathData="M46.5,54 C46.5,44 61.5,44 61.5,54 C61.5,64 46.5,64 46.5,54 Z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="north">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="-22"
+                android:valueTo="0" android:valueType="floatType" android:duration="540"
+                android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="south">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="22"
+                android:valueTo="0" android:valueType="floatType" android:duration="540"
+                android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="west">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="translateX" android:valueFrom="-22"
+                android:valueTo="0" android:valueType="floatType" android:duration="540"
+                android:startOffset="80" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="east">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="translateX" android:valueFrom="22"
+                android:valueTo="0" android:valueType="floatType" android:duration="540"
+                android:startOffset="80" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="center">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.1"
+                    android:valueTo="1" android:valueType="floatType" android:duration="400"
+                    android:startOffset="380" android:interpolator="@android:interpolator/overshoot" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.1"
+                    android:valueTo="1" android:valueType="floatType" android:duration="400"
+                    android:startOffset="380" android:interpolator="@android:interpolator/overshoot" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

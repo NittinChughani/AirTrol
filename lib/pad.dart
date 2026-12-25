@@ -408,6 +408,14 @@ class _BluetoothPadState extends State<BluetoothPad> {
         'Pair your phone with your computer, TV or box in Bluetooth settings first. Approve the request on both devices. The receiver must support a Bluetooth mouse.',
       ),
       gap,
+      if (Platform.isAndroid)
+        OutlinedButton.icon(
+          icon: const Icon(Icons.bluetooth_searching),
+          onPressed: waiting ? null : () => guard(context, () async {
+            await Library.launch.invokeMethod<void>('bluetoothSettings');
+          }),
+          label: const Text('Find and pair in Settings'),
+        ),
       FilledButton(
         onPressed: waiting ? null : list,
         child: Text(waiting ? 'Connecting…' : 'Show paired devices'),

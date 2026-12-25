@@ -72,6 +72,15 @@ class MainActivity : FlutterActivity() {
         quick = MethodChannel(messenger, "airtrol/quick")
         quick?.setMethodCallHandler { call, result ->
             when (call.method) {
+                "animatedSplash" -> result.success(Build.VERSION.SDK_INT >= 31)
+                "bluetoothSettings" -> {
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                        result.success(null)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        result.error("bluetooth", "Open Bluetooth in Settings.", null)
+                    }
+                }
                 "initial" -> {
                     ready = true
                     result.success(intent.getStringExtra("remote"))

@@ -1,0 +1,10 @@
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#171714</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_motion</item>
+        <item name="android:windowSplashScreenAnimationDuration">780</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:navigationBarColor">#171714</item>
+        <item name="android:statusBarColor">#171714</item>
+    </style>
+</resources>
