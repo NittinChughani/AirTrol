@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'control.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +8,17 @@ import 'catalog.dart';
 
 const vault = FlutterSecureStorage();
 
+class VerificationRequired implements Exception {
+  const VerificationRequired();
+}
+
 class Account {
+  static const origin = 'https://br-late-grass-bisuhryh-google.compute.c-5.ap-southeast-1.aws.neon.tech';
+  static const _browser = MethodChannel('airtrol/signin');
+  static const _token = '__Secure-neon-auth.session_token';
+  static const _challenge = '__Secure-neon-auth.session_challenge';
+  static const _legacyChallenge = '__Secure-neon-auth.session_challange';
+  int _revision = 0;
   static const endpoint =
       'https://ep-cool-block-bi7jeond.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth';
   String? email, name, _jwt;
@@ -43,16 +54,17 @@ class Account {
   }
 
   static const sessionKey = 'session';
-  Future<Map?> _call(String path, {Map? data, String? cookie}) async {
+  Future<Map?> _call(String path, {Map? data, String? cookie,
+      String? verifier, void Function(List<Cookie>)? capture}) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
     try {
       final request = await client.openUrl(
         data == null ? 'GET' : 'POST',
-        Uri.parse('$endpoint/$path'),
+        Uri.parse('$endpoint/$path').replace(queryParameters: verifier == null
+          ? null : {'neon_auth_session_verifier': verifier}),
       );
       request.followRedirects = false;
-      // Use the managed auth service origin for native JSON requests.
-      request.headers.set('Origin', Uri.parse(endpoint).origin);
+      request.headers.set('Origin', origin);
       if (cookie != null) request.headers.set(HttpHeaders.cookieHeader, cookie);
       if (data != null) {
         request.headers.contentType = ContentType.json;
@@ -70,25 +82,27 @@ class Account {
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         if (path == 'get-session' && response.statusCode == 401) return null;
-        throw Failure(
-          path == 'sign-up/email'
-              ? 'Could not create account. Check the email or try signing in.'
-              : 'Check your email and password. Verify your email if requested.',
-        );
-      }
-      if (path == 'get-session') _jwt = response.headers.value('set-auth-jwt');
-      if (path == 'sign-out' || path == 'update-user') return null;
-      final body = jsonDecode(raw) as Map?;
-      if (path == 'sign-up/email' || path == 'sign-in/email') {
-        final values = response.cookies.where(
-          (c) => c.name.contains('session_token') && c.value.isNotEmpty,
-        );
-        if (values.isNotEmpty) {
-          await vault.write(
-            key: sessionKey,
-            value: values.map((c) => '${c.name}=${c.value}').join('; '),
-          );
+        final info = _errorCode(raw);
+        if (path == 'sign-in/email' && info == 'EMAIL_NOT_VERIFIED') {
+          throw const VerificationRequired();
         }
+        if (path.startsWith('email-otp/')) {
+          throw Failure(path.endsWith('verify-email')
+            ? 'That code is invalid or expired. Try again or request a new code.'
+            : 'Could not send a new code. Try again later.');
+        }
+        if (path == 'sign-in/social' || verifier != null) {
+          throw const Failure('Google sign-in expired. Please start again.');
+        }
+        throw Failure(path == 'sign-up/email'
+          ? 'Could not create account. Check the email or try signing in.'
+          : 'Check your email and password.');
+      }
+      capture?.call(response.cookies);
+      if (path == 'sign-out' || path == 'update-user') return null;
+      final body = raw.isEmpty ? null : jsonDecode(raw) as Map?;
+      if (path == 'get-session') {
+        return {...?body, '_jwt':response.headers.value('set-auth-jwt')};
       }
       return body;
     } finally {
@@ -96,37 +110,111 @@ class Account {
     }
   }
 
+  String? _errorCode(String raw) {
+    try { return jsonDecode(raw)['code'] as String?; } catch (_) { return null; }
+  }
+  static bool verified(Map? session) =>
+    session?['user']?['emailVerified'] == true && session?['user']?['email'] is String;
+
+  void _apply(Map session) {
+    email = session['user']['email'];
+    name = session['user']['name'];
+    _jwt = session['_jwt'];
+  }
+
   Future<void> restore() async {
+    final current = _revision;
     final cookie = await vault.read(key: sessionKey);
-    if (cookie == null) return;
+    if (cookie == null || current != _revision) return;
     final result = await _call('get-session', cookie: cookie);
-    email = result?['user']?['email'];
-    name = result?['user']?['name'];
-    if (email == null) await vault.delete(key: sessionKey);
+    if (current != _revision) return;
+    if (verified(result)) {
+      _apply(result!);
+    } else {
+      email = name = _jwt = null;
+      await vault.delete(key: sessionKey);
+    }
+  }
+
+  static String _join(List<Cookie> cookies, Set<String> names) =>
+    cookies.where((c) => names.contains(c.name) && c.value.isNotEmpty)
+      .map((c) => '${c.name}=${c.value}').join('; ');
+
+  Future<void> _accept(List<Cookie> cookies) async {
+    final session = _join(cookies, {_token});
+    if (session.isEmpty) throw const Failure('Please sign in again.');
+    final user = await _call('get-session', cookie:session);
+    if (!verified(user)) throw const Failure('Verify your email before signing in.');
+    _revision++;
+    await vault.write(key:sessionKey,value:session);
+    _apply(user!);
   }
 
   Future<void> enter(String address, String password, bool create) async {
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address) ||
         password.length < 8) {
-      throw const Failure(
-        'Enter an email and a password with at least 8 characters.',
-      );
+      throw const Failure('Enter an email and a password with at least 8 characters.');
     }
-    await _call(
-      create ? 'sign-up/email' : 'sign-in/email',
-      data: {
-        'email': address,
-        'password': password,
-        if (create) 'name': address.split('@').first,
-      },
-    );
-    await restore();
-    if (email == null) {
-      throw const Failure('Check your email for verification, then sign in.');
+    final cookies = <Cookie>[];
+    await _call(create ? 'sign-up/email' : 'sign-in/email',data:{
+      'email':address,'password':password,
+      if (create) 'name':address.split('@').first,
+    },capture:cookies.addAll);
+    if (create) throw const VerificationRequired();
+    await _accept(cookies);
+  }
+
+  Future<void> resend(String address) async {
+    await _call('email-otp/send-verification-otp',
+      data:{'email':address,'type':'email-verification'});
+  }
+
+  Future<void> verify(String address,String code,String password) async {
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) throw const Failure('Enter all six digits.');
+    final cookies=<Cookie>[];
+    await _call('email-otp/verify-email',data:{'email':address,'otp':code},
+      capture:cookies.addAll);
+    if (_join(cookies,{_token}).isEmpty) {
+      await enter(address,password,false);
+    } else {
+      await _accept(cookies);
     }
   }
 
+  static String checkReturn(String? url,String state) {
+    final back = Uri.tryParse(url ?? '');
+    if (back == null || back.scheme != 'com.nittinchughani.airtrol' ||
+        back.authority != 'auth' || back.path != '/return' ||
+        back.queryParameters['state'] != state ||
+        (back.queryParameters['verifier'] ?? '').isEmpty) {
+      throw const Failure('Google sign-in cancelled or expired.');
+    }
+    return back.queryParameters['verifier']!;
+  }
+
+  Future<void> google() async {
+    final random=Random.secure();
+    final state=List.generate(24,(_)=>random.nextInt(256).toRadixString(16).padLeft(2,'0')).join();
+    final challengeCookies=<Cookie>[];
+    final body=await _call('sign-in/social',data:{
+      'provider':'google','callbackURL':'$origin/return?state=$state','disableRedirect':true,
+    },capture:challengeCookies.addAll);
+    final challenge=_join(challengeCookies,{_challenge,_legacyChallenge});
+    final url=Uri.tryParse(body?['url'] ?? '');
+    if (challenge.isEmpty || url == null || url.scheme!='https' ||
+        url.origin != Uri.parse(endpoint).origin) {
+      throw const Failure('Google sign-in is unavailable. Try email instead.');
+    }
+    final back=await _browser.invokeMethod<String>('open',url.toString())
+        .timeout(const Duration(minutes:5),onTimeout:()=>null);
+    final verifier=checkReturn(back,state);
+    final cookies=<Cookie>[];
+    await _call('get-session',cookie:challenge,verifier:verifier,capture:cookies.addAll);
+    await _accept(cookies);
+  }
+
   Future<void> exit() async {
+    _revision++;
     final cookie = await vault.read(key: sessionKey);
     await vault.delete(key: sessionKey);
     email = null;

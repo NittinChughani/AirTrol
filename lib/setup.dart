@@ -440,104 +440,198 @@ class SignIn extends StatefulWidget {
 
 class _SignInState extends State<SignIn> {
   final email = TextEditingController(), password = TextEditingController();
+  final digits = TextEditingController();
   late bool create = widget.create;
-  bool busy = false;
+  bool busy = false, verifying = false;
+  int seconds = 0;
+  Timer? cooldown;
   String? issue;
   @override
   void dispose() {
+    cooldown?.cancel();
     email.dispose();
     password.dispose();
+    digits.dispose();
     super.dispose();
   }
 
-  Future<void> submit() async {
+  void waitForCode() {
+    digits.clear();
     setState(() {
-      busy = true;
-      issue = null;
+      verifying = true;
+      seconds = 45;
+      busy = false;
     });
+    cooldown?.cancel();
+    cooldown = Timer.periodic(const Duration(seconds:1), (timer) {
+      if (!mounted || seconds <= 1) timer.cancel();
+      if (mounted) setState(() => seconds--);
+    });
+  }
+
+  Future<void> submit({bool google = false, bool resend = false}) async {
+    if (busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() { busy = true; issue = null; });
+    final address = email.text.trim();
     try {
       if (widget.account.email != null) {
         await widget.account.exit();
+      } else if (google) {
+        await widget.account.google();
+      } else if (resend) {
+        await widget.account.resend(address);
+        if (mounted) waitForCode();
+        return;
+      } else if (verifying) {
+        await widget.account.verify(address,digits.text,password.text);
       } else {
-        await widget.account.enter(email.text.trim(), password.text, create);
+        await widget.account.enter(address,password.text,create);
       }
       if (mounted) Navigator.pop(context);
+    } on VerificationRequired {
+      if (mounted) waitForCode();
     } catch (e) {
       if (mounted) {
         setState(() {
           busy = false;
-          issue = e is Failure
-              ? e.message
-              : 'Could not reach sign-in. Check your connection.';
+          issue = e is Failure ? e.message : 'Could not reach sign-in. Check your connection.';
         });
       }
     }
   }
 
-  @override
-  Widget build(BuildContext context) => page(context, 'Account', [
-    if (widget.account.email != null) ...[
-      Text(widget.account.email!, style: heading),
+  List<Widget> get errors => [
+    if (issue != null) ...[
+      Semantics(liveRegion:true,child:Text(issue!,style:TextStyle(color:context.accent))),
       gap,
-      const Text('Your saved remotes stay on this phone when you sign out.'),
-      gap,
-      OutlinedButton(
-        onPressed: busy ? null : submit,
-        child: const Text('Sign out'),
-      ),
-    ] else ...[
-      Text(create ? 'Add more devices' : 'Welcome back', style: heading),
-      gap,
-      const Text(
-        'Keep two remotes as a guest. Sign in for free to add more. Cloud backup is optional. Connection keys stay on this phone.',
-      ),
-      gap,
-      TextField(
-        controller: email,
-        keyboardType: TextInputType.emailAddress,
-        autofillHints: const [AutofillHints.email],
-        decoration: const InputDecoration(labelText: 'Email'),
-      ),
-      gap,
-      TextField(
-        controller: password,
-        obscureText: true,
-        autofillHints: [
-          create ? AutofillHints.newPassword : AutofillHints.password,
-        ],
-        decoration: const InputDecoration(
-          labelText: 'Password',
-          helperText: 'At least 8 characters',
-        ),
-      ),
-      gap,
-      if (issue != null) ...[
-        Text(issue!, style: TextStyle(color: context.accent)),
-        gap,
-      ],
-      FilledButton(
-        onPressed: busy ? null : submit,
-        child: Text(
-          busy
-              ? 'Please wait…'
-              : create
-              ? 'Create free account'
-              : 'Sign in',
-        ),
-      ),
-      TextButton(
-        onPressed: busy
-            ? null
-            : () => setState(() {
-                issue = null;
-                create = !create;
-              }),
-        child: Text(
-          create ? 'Already registered? Sign in' : 'Create an account',
-        ),
-      ),
     ],
-  ]);
+  ];
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: page(context, 'Account', [
+      if (widget.account.email != null) ...[
+        Text(widget.account.email!,style:heading),
+        gap,
+        const Text('Your saved remotes stay on this phone when you sign out.'),
+        gap, ...errors,
+        OutlinedButton(onPressed: busy ? null : submit, child:const Text('Sign out')),
+      ] else if (verifying) ...[
+        Align(alignment:Alignment.centerLeft,
+          child:Icon(Icons.mark_email_unread_outlined,color:context.accent,size:42)),
+        gap,
+        const Text('Check your email',style:heading),
+        gap,
+        Text('Enter the six-digit code sent to ${email.text.trim()}.'),
+        const SizedBox(height:28),
+        CodeInput(digits, enabled:!busy, complete:submit),
+        gap, ...errors,
+        FilledButton(onPressed: busy ? null : submit,
+          child:Text(busy ? 'Please wait…' : 'Verify email')),
+        TextButton(onPressed:busy || seconds>0 ? null : ()=>submit(resend:true),
+          child:Text(seconds>0 ? 'Resend code in ${seconds}s' : 'Resend code')),
+        TextButton(onPressed:busy ? null : () {
+          cooldown?.cancel();
+          setState(() { issue = null; verifying=false; digits.clear(); });
+        },child:const Text('Change email')),
+      ] else ...[
+        Text(create ? 'Add more devices' : 'Welcome back',style:heading),
+        gap,
+        Text('Keep two remotes as a guest. Sign in for more devices and optional backup.',
+          style:TextStyle(color:context.sub,height:1.45)),
+        gap,
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize:const Size(0,54)),
+          onPressed: busy ? null : ()=>submit(google:true),
+          icon: const CustomPaint(size:Size.square(19),painter:GoogleMark()),
+          label:const Text('Continue with Google')),
+        Row(children:[const Expanded(child:Divider()),
+          Padding(padding:const EdgeInsets.all(14),child:Text('or',style:TextStyle(color:context.sub))),
+          const Expanded(child:Divider())]),
+        TextField(
+          controller:email, enabled:!busy,
+          keyboardType:TextInputType.emailAddress,
+          textInputAction:TextInputAction.next,autocorrect:false,
+          autofillHints:const [AutofillHints.email],
+          decoration:const InputDecoration(labelText:'Email')),
+        gap,
+        TextField(
+          controller:password,enabled:!busy,obscureText:true,
+          autocorrect:false,enableSuggestions:false,
+          autofillHints:[create ? AutofillHints.newPassword : AutofillHints.password],
+          onSubmitted:(_)=>submit(),
+          decoration:const InputDecoration(labelText:'Password',helperText:'At least 8 characters')),
+        gap,...errors,
+        FilledButton(onPressed:busy? null:submit,
+          child:Text(busy ? 'Please wait…' : create ? 'Create free account' : 'Sign in')),
+        TextButton(onPressed:busy ? null:()=>setState(() {
+          issue=null; create=!create;
+        }),child:Text(create?'Already registered? Sign in':'Create an account')),
+      ],
+    ]),
+  );
+}
+
+class CodeInput extends StatelessWidget {
+  final TextEditingController digits;
+  final VoidCallback complete;
+  final bool enabled;
+  const CodeInput(this.digits,{super.key,required this.complete,required this.enabled});
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children:[
+      ExcludeSemantics(child:ValueListenableBuilder(
+        valueListenable:digits,
+        builder:(context,value,child)=>Row(
+          children:[
+            for(int i=0;i<6;i++) Expanded(child:Container(
+              margin:const EdgeInsets.symmetric(horizontal:3),
+              alignment:Alignment.center,height:56,
+              decoration:BoxDecoration(color:context.surface,borderRadius:BorderRadius.circular(12),
+                border:Border.all(color:value.text.length==i?context.accent:context.edge)),
+              child:Text(i<value.text.length ? value.text[i] : '',
+                style:const TextStyle(fontSize:22,fontWeight:FontWeight.w600)),
+            )),
+          ],
+        ),
+      )),
+      Semantics(label:'Six-digit verification code',child:TextField(
+        controller:digits, autofocus:true, enabled:enabled,
+        autofillHints:const [AutofillHints.oneTimeCode],
+        keyboardType:TextInputType.number,
+        enableSuggestions:false,autocorrect:false,showCursor:false,
+        style:const TextStyle(color:Colors.transparent),
+        decoration:const InputDecoration(border:InputBorder.none,filled:false),
+        inputFormatters:[FilteringTextInputFormatter.digitsOnly,LengthLimitingTextInputFormatter(6)],
+        onChanged:(text){ if(text.length==6) complete(); },
+      )),
+    ],
+  );
+}
+
+class GoogleMark extends CustomPainter {
+  const GoogleMark();
+  @override
+  void paint(Canvas canvas,Size size) {
+    canvas.scale(size.width/24);
+    const blue=Color(0xff4285f4);
+    const bounds=Rect.fromLTWH(3,3,18,18);
+    final brush=Paint()..strokeWidth=4..style=PaintingStyle.stroke;
+    for(final (start,angle,color) in [
+      (-153,109, const Color(0xffea4335)),
+      (153,54,const Color(0xfffbbc05)),
+      (43,110,const Color(0xff34a853)),
+      (0,43,blue),
+    ]) {
+      canvas.drawArc(bounds,start*math.pi/180,angle*math.pi/180,false,brush..color=color);
+    }
+    canvas.drawLine(const Offset(12,12),const Offset(23,12),brush..color=blue);
+  }
+  @override
+  bool shouldRepaint(GoogleMark old)=>false;
 }
 
 class EntityPicker extends StatefulWidget {
