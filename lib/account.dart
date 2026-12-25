@@ -317,7 +317,7 @@ class Routine {
   Map json() => {
     'name': name,
     'steps': [
-      for (final s in steps) {'id': s.id, 'key': s.key, 'pause': s.pause},
+      for (final s in steps) {'id': s.id, 'command': s.key, 'pause': s.pause},
     ],
   };
   factory Routine.read(Map m) {
@@ -333,7 +333,7 @@ class Routine {
       for (final s in steps)
         (
           id: s['id'] as String,
-          key: s['key'] as String,
+          key: (s['command'] ?? s['key']) as String,
           pause: s['pause'] as int,
         ),
     ]);

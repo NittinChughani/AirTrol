@@ -44,13 +44,16 @@ void main() {
         aliases: {'On': 'Start'},
       );
       a.devices.add(d);
+      a.routines.add(Routine('Start radio', [(id: d.id, key: 'On', pause: 1)]));
       final json = jsonEncode(a.backup());
+      expect(json, isNot(contains('"key":')));
       for (final v in ['secret', 'private', 'test.invalid', 'address']) {
         expect(json, isNot(contains(v)));
       }
       final other = Library(preview: true);
       await other.merge(jsonDecode(json));
       expect(other.devices.single.reconnect, isTrue);
+      expect(other.routines.single.steps.single.key, 'On');
       expect(other.devices.single.aliases['On'], 'Start');
       await a.merge(jsonDecode(json));
       expect(a.devices.single.key, 'secret');

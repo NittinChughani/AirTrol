@@ -301,9 +301,22 @@ class _EditorState extends State<Editor> {
   Appliance get d => widget.d;
   late final order = [...d.shortcuts], aliases = {...d.aliases};
   late int cols = d.columns;
+  late String name = d.name, room = d.room;
   @override
   Widget build(BuildContext context) => page(context, 'Customize remote', [
-    Text(d.name, style: heading),
+    TextFormField(
+      initialValue: name,
+      maxLength: 38,
+      decoration: const InputDecoration(labelText: 'Device name'),
+      onChanged: (v) => name = v.trim(),
+    ),
+    gap,
+    TextFormField(
+      initialValue: room,
+      maxLength: 30,
+      decoration: const InputDecoration(labelText: 'Room'),
+      onChanged: (v) => room = v.trim(),
+    ),
     gap,
     const Text('Layout'),
     gap,
@@ -404,6 +417,19 @@ class _EditorState extends State<Editor> {
     gap,
     FilledButton(
       onPressed: () => guard(context, () async {
+        if (name.isEmpty ||
+            room.isEmpty ||
+            widget.data.devices.any(
+              (v) =>
+                  v != d &&
+                  v.room.toLowerCase() == room.toLowerCase() &&
+                  v.name.toLowerCase() == name.toLowerCase(),
+            )) {
+          throw const Failure('Use a unique device name within this room.');
+        }
+        final old = Appliance.read(d.toJson());
+        d.name = name;
+        d.room = room;
         d.columns = cols;
         d.shortcuts
           ..clear()
@@ -411,7 +437,20 @@ class _EditorState extends State<Editor> {
         d.aliases
           ..clear()
           ..addAll(aliases);
-        await widget.data.save();
+        try {
+          await widget.data.save();
+        } catch (_) {
+          d.name = old.name;
+          d.room = old.room;
+          d.columns = old.columns;
+          d.shortcuts
+            ..clear()
+            ..addAll(old.shortcuts);
+          d.aliases
+            ..clear()
+            ..addAll(old.aliases);
+          rethrow;
+        }
         if (context.mounted) Navigator.pop(context);
       }),
       child: const Text('Save layout'),

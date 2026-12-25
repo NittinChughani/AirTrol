@@ -246,10 +246,12 @@ class _HomeState extends State<Home> {
   Future<void> edit(Appliance d) async {
     final selection = await showModalBottomSheet<int>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               title: Text(d.name),
@@ -267,6 +269,12 @@ class _HomeState extends State<Home> {
               title: const Text('Customize remote'),
               onTap: () => Navigator.pop(c, 3),
             ),
+            if (d.online)
+              ListTile(
+                leading: const Icon(Icons.wifi),
+                title: const Text('Reconnect'),
+                onTap: () => Navigator.pop(c, 5),
+              ),
             if (data.account.email != null)
               ListTile(
                 leading: const Icon(Icons.group_add_outlined),
@@ -284,11 +292,18 @@ class _HomeState extends State<Home> {
       ),
     );
     if (selection == null || !mounted) return;
+    if (selection == 5) {
+      await reconnect(context, d, data, widget.control);
+      refresh();
+      return;
+    }
     if (selection == 3) {
+      final previousRoom = d.room;
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => Editor(data, d)),
       );
+      if (room == previousRoom) room = d.room;
       refresh();
       return;
     }
