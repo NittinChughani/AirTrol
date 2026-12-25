@@ -38,8 +38,6 @@ Add a device by category and brand, test a suggested configuration and save the 
 <div align="center">
   <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/launch.png" width="160" alt="Animated AirTrol launch sequence"></a>
   &nbsp;&nbsp;
-  <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/start.png" width="160" alt="First remote screen"></a>
-  &nbsp;&nbsp;
   <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/television.png" width="160" alt="Television remote controls"></a>
   &nbsp;&nbsp;
   <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/ceramic.png" width="160" alt="Ceramic light appearance"></a>
