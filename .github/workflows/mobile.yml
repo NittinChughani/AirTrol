@@ -59,6 +59,14 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter build ${{ matrix.target }} --no-pub
+      - name: Save Android test APK
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirTrol-Android-Debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
   publish:
     name: Mobile screenshot gallery
     if: github.ref == 'refs/heads/main'
