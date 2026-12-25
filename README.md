@@ -1,30 +1,84 @@
-<img src="docs/icon.png" width="84" alt="AirTrol directional keys">
+<div align="center">
+  <img src="docs/icon.png" width="96" height="96" alt="AirTrol directional control icon">
 
-# AirTrol
+  <h1>AirTrol</h1>
+  <p><strong>Control through the air.</strong></p>
+  <p>A mobile remote for your screens, climate controls and connected devices.</p>
 
-Control through the air.
+  <p>
+    <a href="https://github.com/NittinChughani/AirTrol/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NittinChughani/AirTrol?style=flat-square&color=F15B3D&label=Release"></a>
+    <img alt="Android and iOS" src="https://img.shields.io/badge/Android%20%7C%20iOS-252521?style=flat-square&logo=android&logoColor=F3EFE5">
+    <img alt="Flutter" src="https://img.shields.io/badge/Flutter-252521?style=flat-square&logo=flutter&logoColor=F3EFE5">
+  </p>
+  <p>
+    <a href="https://github.com/NittinChughani/AirTrol/releases/latest"><strong>Download Android APK</strong></a>
+    &nbsp; · &nbsp;
+    <a href="https://nittinchughani.github.io/AirTrol/"><strong>Explore the interface</strong></a>
+    &nbsp; · &nbsp;
+    <a href="docs/models.md"><strong>Browse device profiles</strong></a>
+  </p>
 
-AirTrol is a Flutter remote for Android and iOS. This development build stores remotes on the phone. GitHub Pages hosts a screenshot gallery only.
+  <a href="https://nittinchughani.github.io/AirTrol/">
+    <img src="docs/screens.png" width="900" alt="AirTrol mobile Home, television remote and climate control screens">
+  </a>
+</div>
 
-![Home, TV and climate controls](docs/screens.png)
+---
 
-[Browse the mobile screens](https://nittinchughani.github.io/AirTrol/)
+## A remote for your everyday setup
 
-[Download the Android release](https://github.com/NittinChughani/AirTrol/releases/latest)
+Add a device by category and brand, test a suggested configuration and save the one that responds. Keep your most-used controls close at hand and organize your remotes by room.
 
-### Moving from a test build
+| **Home** | **Devices** | **Routines** | **Profile** |
+|:---|:---|:---|:---|
+| Last-used remote, favorites and quick actions | Your complete library, grouped by room | Save and run sequences of supported commands | Sign in, manage appearance and back up remotes |
 
-The debug app and signed APK have different certificates. Back up your devices from **Profile → Sync and sharing** before removing a test installation. Uninstalling clears local storage. Pairing keys, hardware addresses and connection secrets are excluded from backups.
+## See AirTrol in action
 
-## Find your remote
+<div align="center">
+  <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/launch.png" width="160" alt="Animated AirTrol launch sequence"></a>
+  &nbsp;&nbsp;
+  <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/start.png" width="160" alt="First remote screen"></a>
+  &nbsp;&nbsp;
+  <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/television.png" width="160" alt="Television remote controls"></a>
+  &nbsp;&nbsp;
+  <a href="https://nittinchughani.github.io/AirTrol/"><img src="https://nittinchughani.github.io/AirTrol/ceramic.png" width="160" alt="Ceramic light appearance"></a>
+  <p>Launch · First remote · TV controls · Ceramic light</p>
+</div>
 
-[Browse 2,013 infrared profiles](docs/models.md) · 736 brand labels · 12 setup categories including Computer
+[Open the full mobile screenshot gallery](https://nittinchughani.github.io/AirTrol/)
 
-Choose a category, then search for the brand or provider. Tap a suggested button, check the appliance and confirm the response. AirTrol tries another configuration when you tap **No, try another**. When a second test is available, confirm it before saving. You can also select **Choose a model manually**. Testing sends a real command, including taking a photo for a shutter test. Only use equipment you have permission to control.
+## Device support
 
-Direct IR requires a compatible Android emitter. On iPhone or phones without an emitter, use a compatible Broadlink hub through Home Assistant for imported profiles with supported signals. No manufacturer code is required for direct infrared. For network controls, use the device’s own pairing or authorization. Android looks for BRAVIA IRCC services after choosing TV and Sony. Check the TV address before entering a key.
+**2,013 infrared profiles · 736 brand labels · 12 setup categories**
 
-The Add device screen focuses on TV, air conditioner, fan, projector, smart box, set-top box, satellite receiver, A/V receiver, DVD player, camera, computer and smart lighting. Satellite receiver covers Chinese and other satellite boxes by brand, without assuming all boxes made in one country use the same protocol. Previously saved devices in retired categories still work with their original codes.
+Explore [the full profile catalog](docs/models.md). Categories include TVs, air conditioners, fans, projectors, smart boxes, set-top boxes, satellite receivers, A/V receivers, DVD players, cameras, computers and smart lighting.
+
+| Connection | What to know |
+|:---|:---|
+| Infrared | Compatible Android IR emitter required. Supported signals can also be sent through a Broadlink hub connected to Home Assistant. |
+| Network | Supported devices and Home Assistant integrations require their own authorization. |
+| Bluetooth trackpad | Compatible Android 9+ phones can act as a mouse for a paired host. |
+
+Compatibility depends on the model, region and hardware. Infrared commands do not confirm a device’s power state. Only control equipment you have permission to use.
+
+## Get started
+
+1. [Download the latest signed APK](https://github.com/NittinChughani/AirTrol/releases/latest) and install it on Android.
+2. Open AirTrol and tap **Add a device**.
+3. Choose the category and brand, then confirm the test command that works.
+4. Save your remote. Guests can keep two remotes. A free account unlocks additional devices and optional backup.
+
+**Upgrading from a debug APK?** The release uses a different signing certificate. Back up remotes in **Profile → Sync and sharing** before uninstalling the debug app. Connection keys and addresses stay on the original phone and may need to be entered again.
+
+AirTrol supports Android and iOS development with Flutter. The public APK is for Android. The gallery displays mobile screenshots and is not a browser remote.
+
+## Account and privacy
+
+Sign in with Google or verify an email address using a six-digit code. Local remotes remain available to guests. Optional Neon backups exclude connection secrets and device addresses. Sharing transfers a remote configuration using a one-time code.
+
+<details>
+<summary><strong>Controls and connection details</strong></summary>
 
 ## Gesture and network controls
 
@@ -47,7 +101,13 @@ A profile can refer to a family of appliances or to an original remote. The coun
 
 These profiles need validation on real appliances. Each test sends one command at your request. An IR transmission cannot confirm appliance state. AC values describe the next command. The power icon on the AC screen sends Off.
 
-## Getting started
+
+</details>
+
+<details>
+<summary><strong>Build and test locally</strong></summary>
+
+### Development setup
 
 1. Open the project in Android Studio with Flutter 3.50.4 and its Android toolchain. For iOS use a Mac with Xcode and select your development team in Runner and the widget extension.
 2. Get dependencies from the IDE, select a connected phone and run lib/main.dart.
@@ -58,7 +118,16 @@ Guests can add two devices. A free Neon Auth account allows additional devices. 
 
 Use **Continue with Google** in the system browser, then return to the app. Email and password users must verify their email with the six-digit Neon code before AirTrol accepts a session. A pending registration alone does not unlock an account. If you registered before verification was required, sign in to receive a code. Check spam for messages from Neon Auth. The current sender and Google configuration use shared Neon services.
 
-## Daily use
+
+
+Flutter analysis and tests run in [Mobile checks](.github/workflows/mobile.yml), alongside Android release and iOS compilation. GitHub Pages publishes screenshots generated by Flutter widget tests. The Android release workflow signs and verifies the APK and publishes a SHA-256 checksum.
+
+Before a store launch, test real account consent and email delivery, account recovery and deletion, physical remotes, local networking and secure storage on both platforms. iOS BRAVIA setup currently requires manual entry.
+
+</details>
+
+<details>
+<summary><strong>Daily use and integrations</strong></summary>
 
 - Home shows the last remote, favorites, recent remotes and up to three routines. Devices organizes the entire library by room. Local history and appearance stay on this phone.
 - Routines lets you create, edit, confirm, run and stop sequences. Switching tabs stops the remaining commands.
@@ -70,13 +139,7 @@ Use **Continue with Google** in the system browser, then return to the app. Emai
 - In Profile, back up devices, layouts and routines to Neon. Restore merges by device ID and routine name. Backing up replaces the previous snapshot. The [database setup](backend/library.sql) requires the Neon Data API and authenticated role.
 - Choose **Share a copy** to transfer one remote to another signed-in user. A code expires in 24 hours or on first redemption. Sharing uses original key labels. Deleting the backup and unused codes leaves local and previously redeemed copies intact. Server addresses, tokens, entity IDs and TV keys stay on the phone. Reconnect network devices after importing on another phone.
 
-## Checks and previews
-
-Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
-
-Before a store launch, verify account signup and recovery, provide account deletion and test physical remotes, local networking and secure storage on each platform. BRAVIA discovery on iOS still requires manual entry.
-
-The first launch animation runs for 1.5 seconds and respects system reduced motion. The gallery includes [a recording from the Flutter tests](https://nittinchughani.github.io/AirTrol/launch.png). Exo 2 is bundled under the [SIL Open Font License](assets/Exo2-OFL.txt).
+</details>
 
 ## Remote sources
 
@@ -94,3 +157,13 @@ To rebuild the original assets, run [the catalogue builder](tool/catalog.py) wit
 - [Sony IRCC-IP](https://pro-bravia.sony.net/remote-display-control/ircc-ip/)
 - [LG signal reference](https://github.com/crankyoldgit/IRremoteESP8266/blob/master/src/ir_LG.h)
 - [Atomberg fan capture](https://github.com/Lucaslhm/Flipper-IRDB/blob/main/Fans/Atomberg/Atomberg_fan.ir) and [BenQ projector capture](https://github.com/Lucaslhm/Flipper-IRDB/blob/main/Projectors/BenQ/BenQ_W1070.ir) from CC0 Flipper-IRDB
+
+---
+
+<div align="center">
+  <a href="https://github.com/NittinChughani/AirTrol/releases/latest"><strong>Get AirTrol for Android</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://nittinchughani.github.io/AirTrol/">Mobile gallery</a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/NittinChughani/AirTrol/issues">Report an issue</a>
+</div>
