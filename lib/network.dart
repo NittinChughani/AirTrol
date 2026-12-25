@@ -1,5 +1,19 @@
 part of 'control.dart';
 
+const androidCommands = {
+  'Up': 'DPAD_UP',
+  'Left': 'DPAD_LEFT',
+  'OK': 'DPAD_CENTER',
+  'Right': 'DPAD_RIGHT',
+  'Down': 'DPAD_DOWN',
+  'Back': 'BACK',
+  'Home': 'HOME',
+  'Volume up': 'VOLUME_UP',
+  'Volume down': 'VOLUME_DOWN',
+  'Play / pause': 'MEDIA_PLAY_PAUSE',
+  'Mute': 'VOLUME_MUTE',
+  'Power': 'POWER',
+};
 const mediaCommands = {
   'Play / pause': 'media_play_pause',
   'Volume up': 'volume_up',
@@ -112,7 +126,8 @@ Future<void> networkCommand(
   }
   final domain = switch (d.profile) {
     Profile.light => 'light',
-    Profile.media => 'media_player',
+    Profile.media || Profile.pc => 'media_player',
+    Profile.ptz => 'camera',
     _ => 'remote',
   };
   if (!RegExp('^$domain[.][a-z0-9_]+\$').hasMatch(d.entity) ||
@@ -121,7 +136,29 @@ Future<void> networkCommand(
   }
   final payload = <String, dynamic>{'entity_id': d.entity};
   late String service;
-  if (domain == 'remote') {
+  if (d.profile == Profile.ptz) {
+    if (!(await d.keys()).contains(key)) {
+      throw const Failure('Unknown camera action.');
+    }
+    payload['move_mode'] = 'RelativeMove';
+    payload['distance'] = .08;
+    if (key.startsWith('Zoom')) {
+      payload['zoom'] = key == 'Zoom in' ? 'ZOOM_IN' : 'ZOOM_OUT';
+    } else {
+      payload[['Left', 'Right'].contains(key) ? 'pan' : 'tilt'] = key
+          .toUpperCase();
+    }
+    await requestJson(
+      homeEndpoint(d.address, 'onvif/ptz'),
+      token: d.key,
+      payload: payload,
+    );
+    return;
+  } else if (d.profile == Profile.androidTv) {
+    service = 'send_command';
+    payload['command'] =
+        androidCommands[key] ?? (throw const Failure('Unknown button.'));
+  } else if (domain == 'remote') {
     service = learn ? 'learn_command' : 'send_command';
     if (d.profile == Profile.catalog) {
       final data = (await d.codes?.commands())?[key];

@@ -214,6 +214,14 @@ class _RemoteState extends State<Remote> {
     );
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          if (!ac && !isFan)
+            padButton(context, item, [
+              ...directions,
+              'OK',
+              if (projector) 'Menu' else ...['Back', 'Home'],
+            ], widget.control),
+        ],
         title: Text(
           item.room,
           style: TextStyle(fontSize: 15, color: context.sub),

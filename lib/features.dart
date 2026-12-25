@@ -550,7 +550,7 @@ class _RoutinesState extends State<Routines> {
                   leading: Icon(deviceIcon(d.kind)),
                   title: Text(d.name),
                   subtitle: Text(d.room),
-                  enabled: !d.reconnect,
+                  enabled: !d.reconnect && d.profile != Profile.pointer,
                   onTap: () async {
                     final k = await pickKey(c, d);
                     if (k != null && c.mounted) {

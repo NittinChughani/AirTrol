@@ -76,7 +76,16 @@ class _SetupState extends State<Setup> {
       name.text.trim(),
       room.text.trim(),
       address: p == Profile.catalog && !bridge ? '' : address.text.trim(),
-      entity: bridge || [Profile.light, Profile.media, Profile.hub].contains(p)
+      entity:
+          bridge ||
+              [
+                Profile.light,
+                Profile.media,
+                Profile.hub,
+                Profile.androidTv,
+                Profile.ptz,
+                Profile.pc,
+              ].contains(p)
           ? entity.text.trim()
           : '',
       group: group.text.trim(),
@@ -110,7 +119,9 @@ class _SetupState extends State<Setup> {
         await widget.control.send(device, switch (p) {
           Profile.catalog => command!,
           Profile.hub => learned.text.trim(),
-          Profile.media => 'Volume up',
+          Profile.media || Profile.pc => 'Volume up',
+          Profile.androidTv => 'Home',
+          Profile.ptz => 'Right',
           Profile.wled || Profile.light => 'On',
           Profile.fan => 'Light',
           Profile.projector => 'Menu',
@@ -172,6 +183,11 @@ class _SetupState extends State<Setup> {
         Browser(
           ir,
           select,
+          widget.data,
+          widget.control,
+          (d) {
+            if (mounted) Navigator.pop(context, d);
+          },
           c == null
               ? null
               : waiting
@@ -256,8 +272,25 @@ class _SetupState extends State<Setup> {
           ),
         if (p == Profile.wled)
           connectionField(address, 'WLED local IPv4 address'),
-        if ([Profile.light, Profile.media, Profile.hub].contains(p) ||
+        if ([
+              Profile.light,
+              Profile.media,
+              Profile.hub,
+              Profile.androidTv,
+              Profile.ptz,
+              Profile.pc,
+            ].contains(p) ||
             bridge) ...[
+          if (p == Profile.ptz)
+            const Text(
+              'Use a camera you own that supports relative movement through the ONVIF integration. The test moves it slightly to the right.',
+            ),
+          if (p == Profile.pc)
+            const Text(
+              'Requires a computer exposed as a media player in Home Assistant. Media controls only.',
+            ),
+          if (p == Profile.androidTv)
+            const Text('Choose an already paired Android TV Remote entity.'),
           const Text(
             'Use your own trusted Home Assistant server over HTTPS. The token stays on this phone.',
           ),
@@ -268,7 +301,11 @@ class _SetupState extends State<Setup> {
             entity,
             p == Profile.light
                 ? 'light.lounge'
-                : p == Profile.media
+                : p == Profile.ptz
+                ? 'camera.patio'
+                : p == Profile.androidTv
+                ? 'remote.lounge'
+                : p == Profile.media || p == Profile.pc
                 ? 'media_player.tv'
                 : 'remote.broadlink',
           ),
@@ -341,6 +378,10 @@ class _SetupState extends State<Setup> {
               ? 'Save remote'
               : p == Profile.catalog
               ? 'Test ${command ?? 'command'}'
+              : p == Profile.ptz
+              ? 'Test pan right'
+              : p == Profile.androidTv
+              ? 'Test Home'
               : p == Profile.hub
               ? 'Test learned key'
               : p == Profile.light || p == Profile.wled

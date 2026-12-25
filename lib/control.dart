@@ -11,6 +11,10 @@ String localId() =>
 final _random = Random.secure();
 
 enum Profile {
+  pointer('Bluetooth trackpad', 'Computer', 'Bluetooth'),
+  androidTv('Android TV', 'Streaming box', 'Home Assistant'),
+  ptz('ONVIF camera', 'Camera', 'Home Assistant'),
+  pc('Computer media', 'Computer', 'Home Assistant'),
   wled('WLED', 'Lighting', 'Wi-Fi'),
   hub('Broadlink', 'IR hub', 'Home Assistant'),
   media('Home Assistant', 'Media player', 'Wi-Fi'),
@@ -63,7 +67,10 @@ class Appliance {
     Profile.fan => _atomberg.keys.toList(),
     Profile.projector => _benq.keys.toList(),
     Profile.hub => [...learned],
-    Profile.media => mediaCommands.keys.toList(),
+    Profile.media || Profile.pc => mediaCommands.keys.toList(),
+    Profile.androidTv => androidCommands.keys.toList(),
+    Profile.ptz => ['Left', 'Right', 'Up', 'Down', 'Zoom in', 'Zoom out'],
+    Profile.pointer => [],
     _ => ['On', 'Off', '25%', '50%', '75%', '100%'],
   };
   final List<String> shortcuts;
@@ -240,6 +247,9 @@ class Control {
     int temp = 24,
     int fan = 5,
   }) async {
+    if (d.profile == Profile.pointer) {
+      throw const Failure('Open the trackpad to connect.');
+    }
     if (d.reconnect) {
       throw const Failure('Connect this remote on this phone first.');
     }

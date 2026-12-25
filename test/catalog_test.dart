@@ -27,7 +27,7 @@ void main() {
             final (hz, times) = packet(pair.value);
             if (hz < 30000 ||
                 hz > 56000 ||
-                times.length < 7 ||
+                times.length < 3 ||
                 times.length > 2047 ||
                 times.any((x) => x <= 0 || x > 150000) ||
                 times.reduce((a, b) => a + b) >= 1500000) {

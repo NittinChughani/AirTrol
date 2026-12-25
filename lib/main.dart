@@ -10,6 +10,8 @@ import 'control.dart';
 
 import 'dart:ui' show ImageFilter;
 part 'motion.dart';
+part 'match.dart';
+part 'pad.dart';
 part 'features.dart';
 part 'remote.dart';
 part 'browse.dart';
@@ -19,7 +21,13 @@ part 'setup.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
-    for (final name in ['SmartIR', 'Flipper-IRDB', 'Exo2']) {
+    yield LicenseEntryWithLineBreaks([
+      'OpenInfrared database',
+    ], await rootBundle.loadString('assets/openir/LICENSE.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Exo 2',
+    ], await rootBundle.loadString('assets/Exo2-OFL.txt'));
+    for (final name in ['SmartIR', 'Flipper-IRDB']) {
       yield LicenseEntryWithLineBreaks([
         name,
       ], await rootBundle.loadString('assets/$name-LICENSE'));
@@ -219,6 +227,13 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> open(Appliance d) async {
+    if (d.profile == Profile.pointer) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => BluetoothPad(data, existing: d)),
+      );
+      return;
+    }
     if (d.reconnect) {
       await reconnect(context, d, data, widget.control);
       refresh();
@@ -233,6 +248,9 @@ class _HomeState extends State<Home> {
                   Profile.hub,
                   Profile.light,
                   Profile.media,
+                  Profile.ptz,
+                  Profile.pc,
+                  Profile.androidTv,
                   Profile.wled,
                 ].contains(d.profile) ||
                 d.columns != 0
@@ -264,18 +282,19 @@ class _HomeState extends State<Home> {
               ),
               onTap: () => Navigator.pop(c, 1),
             ),
-            ListTile(
-              leading: const Icon(Icons.tune),
-              title: const Text('Customize remote'),
-              onTap: () => Navigator.pop(c, 3),
-            ),
-            if (d.online)
+            if (d.profile != Profile.pointer)
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('Customize remote'),
+                onTap: () => Navigator.pop(c, 3),
+              ),
+            if (d.online && d.profile != Profile.pointer)
               ListTile(
                 leading: const Icon(Icons.wifi),
                 title: const Text('Reconnect'),
                 onTap: () => Navigator.pop(c, 5),
               ),
-            if (data.account.email != null)
+            if (data.account.email != null && d.profile != Profile.pointer)
               ListTile(
                 leading: const Icon(Icons.group_add_outlined),
                 title: const Text('Share a copy'),

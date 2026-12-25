@@ -21,6 +21,23 @@ class CodeSet {
     final rows =
         jsonDecode(await rootBundle.loadString('assets/remotes/index.json'))
             as List;
+    final pack = await rootBundle.load('assets/openir/index.gz');
+    rows.addAll(
+      jsonDecode(
+            utf8.decode(
+              gzip.decode(
+                pack.buffer.asUint8List(pack.offsetInBytes, pack.lengthInBytes),
+              ),
+            ),
+          )
+          as List,
+    );
+    final cameras =
+        jsonDecode(await rootBundle.loadString('assets/cameras.json')) as List;
+    for (final c in cameras) {
+      _cameras[c[0]] = Map<String, String>.from(c.last);
+      rows.add([c[0], 'Camera', c[1], c[2], -1, 0, 0, c.last.length]);
+    }
     for (final row in rows) {
       final item = CodeSet(row);
       all[item.id] = item;
@@ -28,15 +45,27 @@ class CodeSet {
   }
 
   // Keep only the active remote decoded. A chunk contains independent gzip members.
+  static final _cameras = <String, Map<String, String>>{};
   static String? _active;
+  static ByteData? _block;
+  static String? _asset;
   static Map<String, String>? _cached;
   Future<Map<String, String>> commands() async {
     if (_active == id) return _cached!;
-    final b = await rootBundle.load('assets/remotes/$chunk.gz');
+    if (chunk < 0) return _cameras[id]!;
+    final open = id.startsWith('open/');
+    final path = 'assets/${open ? 'openir' : 'remotes'}/$chunk.gz';
+    final b = _asset == path ? _block! : await rootBundle.load(path);
+    _block = b;
+    _asset = path;
     final bytes = b.buffer.asUint8List(b.offsetInBytes + offset, length);
-    final result = Map<String, String>.from(
-      jsonDecode(utf8.decode(gzip.decode(bytes))),
-    );
+    final decoded = jsonDecode(utf8.decode(gzip.decode(bytes))) as Map;
+    final result = open
+        ? <String, String>{
+            for (final e in (decoded['keys'] as Map).entries)
+              e.key: pronto(decoded['source'][e.value]),
+          }
+        : Map<String, String>.from(decoded);
     _cached = result;
     _active = id;
     return result;
@@ -71,4 +100,26 @@ class CodeSet {
       ...v,
     ],
   );
+}
+
+String pronto(String hex) {
+  final words = hex
+      .trim()
+      .split(RegExp(r'\s+'))
+      .map((s) => int.parse(s, radix: 16))
+      .toList();
+  if (words.length < 8 ||
+      words.first != 0 ||
+      words[1] == 0 ||
+      words.length != 4 + 2 * (words[2] + words[3])) {
+    throw const FormatException('Invalid Pronto signal');
+  }
+  final tick = words[1] * .241246;
+  final hz = (1000000 / tick).round();
+  final frequency = (hz - 38000).abs() < 350 ? 38000 : hz;
+  final marks = words
+      .sublist(4, words.length - 1)
+      .map((v) => (v * tick).round())
+      .join(',');
+  return 'r$frequency,$marks';
 }

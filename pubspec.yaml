@@ -22,5 +22,7 @@ flutter:
   assets:
     - assets/Exo2-OFL.txt
     - assets/remotes/
+    - assets/openir/
+    - assets/cameras.json
     - assets/SmartIR-LICENSE
     - assets/Flipper-IRDB-LICENSE
