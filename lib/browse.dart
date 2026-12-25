@@ -252,7 +252,9 @@ class _BrowserState extends State<Browser> {
           row(
             categoryTitle(k),
             k == 'Computer'
-                ? 'Trackpad or media controls'
+                ? (Platform.isAndroid
+                      ? 'Trackpad or media controls'
+                      : 'Media controls via Home Assistant')
                 : k == 'Satellite receiver'
                 ? 'Chinese and other satellite boxes'
                 : brandCount(k),

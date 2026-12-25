@@ -46,6 +46,7 @@ Future<dynamic> requestJson(
   String? token,
   Map? payload,
   String method = 'POST',
+  int limit = 1048576,
   Duration timeout = const Duration(seconds: 8),
 }) async {
   final client = HttpClient()
@@ -67,7 +68,7 @@ Future<dynamic> requestJson(
     final raw = await res
         .map((b) {
           bytes += b.length;
-          if (bytes > 1048576) throw const Failure('Response too large.');
+          if (bytes > limit) throw const Failure('Response too large.');
           return b;
         })
         .transform(utf8.decoder)
@@ -124,12 +125,7 @@ Future<void> networkCommand(
     }
     return;
   }
-  final domain = switch (d.profile) {
-    Profile.light => 'light',
-    Profile.media || Profile.pc => 'media_player',
-    Profile.ptz => 'camera',
-    _ => 'remote',
-  };
+  final domain = domainFor(d.profile);
   if (!RegExp('^$domain[.][a-z0-9_]+\$').hasMatch(d.entity) ||
       d.key.trim().isEmpty) {
     throw Failure('Enter a $domain entity and access token.');
@@ -192,3 +188,83 @@ Future<void> networkCommand(
 }
 
 bool validLearned(String v) => RegExp(r'^[a-zA-Z0-9 _-]{1,40}$').hasMatch(v);
+
+String domainFor(Profile p) => switch (p) {
+  Profile.light => 'light',
+  Profile.media || Profile.pc => 'media_player',
+  Profile.ptz => 'camera',
+  _ => 'remote',
+};
+
+Future<Map<String, String>> nearbyEntities(
+  Profile p,
+  String address,
+  String token,
+) async {
+  if (token.isEmpty) {
+    throw const Failure('Enter your Home Assistant access token first.');
+  }
+  final uri = homeEndpoint(address, '').replace(path: '/api/states');
+  final result = await requestJson(
+    uri,
+    method: 'GET',
+    token: token,
+    limit: 8388608,
+  );
+  if (result is! List) {
+    throw const Failure('Unexpected response from Home Assistant.');
+  }
+  final names = <String, String>{};
+  for (final device in result.whereType<Map>()) {
+    final id = device['entity_id'];
+    if (id is! String ||
+        !id.startsWith('${domainFor(p)}.') ||
+        device['state'] == 'unavailable') {
+      continue;
+    }
+    final name = device['attributes']?['friendly_name'];
+    names[id] = name is String ? name : id;
+  }
+  if (names.isEmpty) throw const Failure('No available devices of this type.');
+  return names;
+}
+
+// No redirects, persistent image cache or camera credentials in URLs.
+Future<Uint8List> cameraFrame(Appliance d) async {
+  if (d.profile != Profile.ptz ||
+      d.key.isEmpty ||
+      !RegExp(r'^camera\.[a-z0-9_]+$').hasMatch(d.entity)) {
+    throw const Failure('Check your camera and connection.');
+  }
+  final uri = homeEndpoint(
+    d.address,
+    '',
+  ).replace(path: '/api/camera_proxy/${d.entity}');
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 4)
+    ..findProxy = (_) => 'DIRECT';
+  try {
+    final req = await client.getUrl(uri);
+    req.followRedirects = false;
+    req.headers.set('Authorization', 'Bearer ${d.key}');
+    final response = await req.close().timeout(const Duration(seconds: 6));
+    if (response.statusCode != 200 ||
+        ![
+          'image/jpeg',
+          'image/png',
+          'image/webp',
+        ].contains(response.headers.contentType?.mimeType)) {
+      throw const Failure('Camera preview unavailable.');
+    }
+    final sink = BytesBuilder(copy: false);
+    await for (final bytes in response.timeout(const Duration(seconds: 6))) {
+      if (sink.length + bytes.length > 6291456) {
+        throw const Failure('Camera image too large.');
+      }
+      sink.add(bytes);
+    }
+    return sink.takeBytes();
+  } finally {
+    client.close(force: true);
+  }
+}

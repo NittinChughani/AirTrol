@@ -222,7 +222,7 @@ class _HomeState extends State<Home> {
         room = added.room;
         tab = 0;
       });
-      open(added);
+      if (added.profile != Profile.pointer) open(added);
     }
   }
 
@@ -237,6 +237,15 @@ class _HomeState extends State<Home> {
     if (d.reconnect) {
       await reconnect(context, d, data, widget.control);
       refresh();
+      return;
+    }
+    if (d.profile == Profile.ptz && d.columns == 0) {
+      final keys = await d.keys();
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => SwipePad(d, keys, widget.control)),
+      );
       return;
     }
     await Navigator.push(

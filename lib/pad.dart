@@ -64,6 +64,7 @@ class _SwipePadState extends State<SwipePad> {
         style: TextStyle(color: context.sub),
       ),
       gap,
+      if (camera) CameraViewer(widget.d),
       SurfacePad(
         onMove: (p, _) => press(swipeKey(p)),
         onTap: center == null ? null : () => press(center),
@@ -234,6 +235,15 @@ class _BluetoothPadState extends State<BluetoothPad> {
   @override
   void initState() {
     super.initState();
+    if ((widget.existing?.address ?? '').isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await list();
+        if (mounted && devices.length == 1 && !waiting && !connected) {
+          await connect(devices.single);
+        }
+      });
+    }
     channel.setMethodCallHandler((call) async {
       if (!mounted) return;
       if (call.method == 'state') {
@@ -472,4 +482,94 @@ class _BluetoothPadState extends State<BluetoothPad> {
       ),
     ],
   ]);
+}
+
+class CameraViewer extends StatefulWidget {
+  final Appliance device;
+  const CameraViewer(this.device, {super.key});
+  @override
+  State<CameraViewer> createState() => _CameraViewerState();
+}
+
+class _CameraViewerState extends State<CameraViewer>
+    with WidgetsBindingObserver {
+  MemoryImage? frame;
+  bool active = false, failed = false;
+  int generation = 0;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    clear();
+    super.dispose();
+  }
+
+  void clear() {
+    generation++;
+    active = false;
+    frame?.evict();
+    frame = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && mounted) setState(clear);
+  }
+
+  Future<void> start() async {
+    final session = ++generation;
+    final until = DateTime.now().add(const Duration(minutes: 1));
+    setState(() {
+      active = true;
+      failed = false;
+    });
+    try {
+      while (mounted &&
+          active &&
+          session == generation &&
+          DateTime.now().isBefore(until) &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        final data = await cameraFrame(widget.device);
+        if (!mounted || session != generation) return;
+        frame?.evict();
+        setState(() => frame = MemoryImage(data));
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    } catch (_) {
+      if (session == generation) failed = true;
+    } finally {
+      if (mounted && session == generation) setState(clear);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (failed)
+        const Text('Could not load the camera preview. Check camera access.'),
+      if (active)
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: frame == null
+              ? const Skeleton()
+              : Image(
+                  image: frame!,
+                  gaplessPlayback: true,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, e, s) =>
+                      const Center(child: Text('Image unavailable.')),
+                ),
+        ),
+      TextButton.icon(
+        onPressed: active ? () => setState(clear) : start,
+        icon: Icon(active ? Icons.visibility_off : Icons.videocam_outlined),
+        label: Text(active ? 'Stop preview' : 'View camera · 60 seconds'),
+      ),
+    ],
+  );
 }

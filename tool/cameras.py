@@ -2,8 +2,8 @@
 from pathlib import Path
 import json,re,sys
 cameras=[]
-for b in ['Canon','Hayear','Eakins']:
-    path=next((Path(sys.argv[1])/'Cameras'/b).glob({'Canon':'*JJC*','Hayear':'HY-5200*','Eakins':'Eakins*'}[b]))
+for b in ['Hayear']:
+    path=next((Path(sys.argv[1])/'Cameras'/b).glob('HY-5200*'))
     keys={}
     for block in re.split(r'(?m)^name: ',path.read_text())[1:]:
         label=block.splitlines()[0].replace('_',' ').capitalize()
@@ -19,4 +19,13 @@ for b in ['Canon','Hayear','Eakins']:
             pulses.append(560)
         keys[label]='r38000,'+','.join(map(str,pulses))
     cameras.append(['camera/'+path.name,b,path.stem.replace('_',' '),keys])
+# Sony SIRC20 shutter measurements and Pentax six-bit protocol. See README for references.
+def sony(word):
+    frame=[2400,600]
+    for bit in range(19,-1,-1):
+        frame.extend([1200 if word&(1<<bit) else 600,600])
+    frame[-1]+=45000-sum(frame)
+    return 'r40000,'+','.join(map(str,(frame*3)[:-1]))
+cameras.append(['camera/sony-sirc20','Sony','SIRC20 camera',{'Shutter':sony(0xB4B8F),'Shutter delay':sony(0xECB8F)}])
+cameras.append(['camera/pentax','Pentax','Remote F',{'Shutter':'r38000,13000,3000,'+','.join(['1000']*13)}])
 Path('assets/cameras.json').write_text(json.dumps(cameras,indent=1)+'\n')

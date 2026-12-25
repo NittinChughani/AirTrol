@@ -297,6 +297,13 @@ class _SetupState extends State<Setup> {
           gap,
           connectionField(address, 'Server URL'),
           connectionField(secret, 'Long-lived access token', hide: true),
+          EntityPicker(
+            p,
+            address,
+            secret,
+            entity,
+            () => setState(() => verified = false),
+          ),
           connectionField(
             entity,
             p == Profile.light
@@ -531,4 +538,63 @@ class _SignInState extends State<SignIn> {
       ),
     ],
   ]);
+}
+
+class EntityPicker extends StatefulWidget {
+  const EntityPicker(
+    this.profile,
+    this.server,
+    this.token,
+    this.entity,
+    this.changed, {
+    super.key,
+  });
+  final Profile profile;
+  final TextEditingController server, token, entity;
+  final VoidCallback changed;
+  @override
+  State<EntityPicker> createState() => _EntityPickerState();
+}
+
+class _EntityPickerState extends State<EntityPicker> {
+  bool loading = false;
+  Future<void> find() async {
+    setState(() => loading = true);
+    final endpoint = widget.server.text.trim(), key = widget.token.text.trim();
+    await guard(context, () async {
+      final items = await nearbyEntities(widget.profile, endpoint, key);
+      if (!mounted ||
+          endpoint != widget.server.text.trim() ||
+          key != widget.token.text.trim()) {
+        return;
+      }
+      final options = {
+        for (final e in items.entries) '${e.value} · ${e.key}': e.key,
+      };
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: .8,
+          child: CommandPicker(options.keys.toList(), title: 'Your devices'),
+        ),
+      );
+      if (mounted && picked != null) {
+        widget.entity.text = options[picked]!;
+        widget.changed();
+      }
+    });
+    if (mounted) setState(() => loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 15),
+    child: OutlinedButton.icon(
+      onPressed: loading ? null : find,
+      icon: const Icon(Icons.wifi_find),
+      label: Text(loading ? 'Finding devices…' : 'Find on my server'),
+    ),
+  );
 }
