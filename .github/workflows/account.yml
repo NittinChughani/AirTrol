@@ -1,7 +1,6 @@
 name: Account compatibility
 on:
-  push:
-    branches: [mobile-account-and-home]
+  pull_request:
     paths: ['.github/workflows/account.yml']
 permissions:
   contents: read
@@ -11,7 +10,7 @@ jobs:
     steps:
       - name: Inspect public mobile sign-in support
         run: |
-          npm pack @neondatabase/auth --silent || npm pack @neon/auth --silent
+          npm pack @neon/auth --silent || npm pack @neondatabase/auth --silent
           tar xf *.tgz
           grep -rohE '.{0,90}(neon_auth_session_verifier|[Vv]erifier|[Ss]ession-[Tt]oken).{0,90}' package/dist --include='*.mjs' --include='*.js' | sort -u | head -60
           node --input-type=module <<'JS'
