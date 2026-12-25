@@ -132,6 +132,54 @@ void main() {
     await tap('Start again');
     expect(driver.sent.length, 3);
   });
+  testWidgets(
+    'A brand without a suggested action can still match without its model',
+    (t) async {
+      CodeSet? entry;
+      for (final v in CodeSet.all.values.where(
+        (e) => e.kind == 'Receiver' && e.brand == 'Classe Audio',
+      )) {
+        if (trialKeys(v.kind, (await v.commands()).keys.toList()).isEmpty) {
+          entry = v;
+          break;
+        }
+      }
+      final v = entry!;
+      final key = (await v.commands()).keys.first;
+      final driver = Driver();
+      await t.pumpWidget(
+        MaterialApp(
+          home: MatchView(
+            brand: v.brand,
+            kind: v.kind,
+            items: [Choice(Profile.catalog, v.brand, '', v)],
+            ir: true,
+            control: driver,
+            library: Library(preview: true),
+            onBack: () {},
+            manual: () {},
+            finish: (_) {},
+            alternatives: [],
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(String label) async {
+        final f = find.text(label);
+        await t.ensureVisible(f);
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      await tap('Choose a test button');
+      await tap(key);
+      expect(driver.sent, isEmpty);
+      await tap(key);
+      expect(driver.sent, [key]);
+      await tap('Yes, it worked');
+      expect(find.text('Save remote'), findsOneWidget);
+    },
+  );
   testWidgets('Paired trackpad only sends input after host selection', (
     t,
   ) async {

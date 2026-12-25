@@ -136,7 +136,7 @@ class _MatchViewState extends State<MatchView> {
   bool loading = true, sending = false, confirming = false, matched = false;
   String? issue;
   bool get hub => !widget.ir;
-  List<String> tests = [];
+  List<String> tests = [], options = [];
   final seen = <String>{};
   Choice get current => widget.items[i];
   Appliance make() => Appliance(
@@ -170,6 +170,7 @@ class _MatchViewState extends State<MatchView> {
       step = 0;
       issue = null;
       tests = [];
+      options = [];
     });
     try {
       while (i < widget.items.length) {
@@ -177,11 +178,16 @@ class _MatchViewState extends State<MatchView> {
         final all = map?.keys.toList() ?? await make().keys();
         if (!mounted) return;
         final list = trialKeys(widget.kind, all);
+        if (list.isEmpty && all.isNotEmpty) {
+          options = all;
+          break;
+        }
         if (list.isNotEmpty) {
           final fingerprint = map == null
               ? current.profile.name
               : list.take(2).map((k) => map[k]).join('|');
           if (seen.add(fingerprint)) {
+            options = all;
             tests = list.take(2).toList();
             break;
           }
@@ -192,6 +198,32 @@ class _MatchViewState extends State<MatchView> {
       issue = 'This profile could not load. Try another.';
     }
     if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> chooseTest() async {
+    final available = options
+        .where((k) => !tests.take(step).contains(k))
+        .toList();
+    final key = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: .8,
+        child: CommandPicker(available, title: 'Test a button'),
+      ),
+    );
+    if (!mounted || key == null) return;
+    setState(() {
+      if (tests.isEmpty) {
+        tests = [key];
+      } else {
+        final other = tests.indexOf(key);
+        if (other > step) tests[other] = tests[step];
+        tests[step] = key;
+      }
+      issue = null;
+    });
   }
 
   Future<void> send() async {
@@ -311,7 +343,7 @@ class _MatchViewState extends State<MatchView> {
             },
             child: const Text('Start again'),
           ),
-        ] else if (tests.isNotEmpty) ...[
+        ] else if (options.isNotEmpty) ...[
           Text(
             'Configuration ${i + 1} of ${widget.items.length}',
             style: TextStyle(color: context.sub),
@@ -333,70 +365,85 @@ class _MatchViewState extends State<MatchView> {
             EntityPicker(Profile.hub, server, secret, entity, () {}),
             field(entity, 'remote.broadlink'),
           ],
-          Entrance(
-            key: ValueKey((i, step, confirming)),
-            child: Column(
-              children: [
-                const SizedBox(height: 12),
-                Text(
-                  confirming
-                      ? 'Did it respond?'
-                      : step == 1
-                      ? 'Check one more key'
-                      : hub
-                      ? 'Test with the hub'
-                      : 'Point at your device',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.w600,
+          if (tests.isEmpty) ...[
+            const Text(
+              'Choose a button you recognize. You can test it before saving the remote.',
+            ),
+            gap,
+            FilledButton(
+              onPressed: chooseTest,
+              child: const Text('Choose a test button'),
+            ),
+          ] else
+            Entrance(
+              key: ValueKey((i, step, confirming)),
+              child: Column(
+                children: [
+                  const SizedBox(height: 12),
+                  Text(
+                    confirming
+                        ? 'Did it respond?'
+                        : step == 1
+                        ? 'Check one more key'
+                        : hub
+                        ? 'Test with the hub'
+                        : 'Point at your device',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                gap,
-                Text(
-                  confirming
-                      ? 'Did “$key” work as expected?'
-                      : widget.kind == 'Camera'
-                      ? 'Use your own camera in remote mode. A shutter test takes a photo.'
-                      : 'Tap the button once and watch for a response.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.sub),
-                ),
-                const SizedBox(height: 26),
-                Tactile(
-                  child: SizedBox.square(
-                    dimension: 150,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(14),
-                      ),
-                      onPressed: sending ? null : send,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(switch (key) {
-                            'Volume up' => Icons.volume_up_rounded,
-                            'Mute' => Icons.volume_off,
-                            'Power' => Icons.power_settings_new,
-                            _ => deviceIcon(widget.kind),
-                          }, size: 35),
-                          const SizedBox(height: 8),
-                          Text(
-                            sending ? 'Sending…' : key,
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                  gap,
+                  Text(
+                    confirming
+                        ? 'Did “$key” work as expected?'
+                        : widget.kind == 'Camera'
+                        ? 'Use your own camera in remote mode. A shutter test takes a photo.'
+                        : 'Tap the button once and watch for a response.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: context.sub),
+                  ),
+                  const SizedBox(height: 26),
+                  Tactile(
+                    child: SizedBox.square(
+                      dimension: 150,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          shape: const CircleBorder(),
+                          padding: const EdgeInsets.all(14),
+                        ),
+                        onPressed: sending ? null : send,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(switch (key) {
+                              'Volume up' => Icons.volume_up_rounded,
+                              'Mute' => Icons.volume_off,
+                              'Power' => Icons.power_settings_new,
+                              _ => deviceIcon(widget.kind),
+                            }, size: 35),
+                            const SizedBox(height: 8),
+                            Text(
+                              sending ? 'Sending…' : key,
+                              textAlign: TextAlign.center,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-              ],
+                  const SizedBox(height: 24),
+                ],
+              ),
             ),
-          ),
+          if (!confirming && tests.isNotEmpty && options.length > 1)
+            TextButton(
+              onPressed: sending ? null : chooseTest,
+              child: const Text('Test a different button'),
+            ),
           if (confirming)
             FilledButton(
               onPressed: sending
