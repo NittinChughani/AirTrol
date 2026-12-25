@@ -180,10 +180,10 @@ jobs:
           "$(dirname "$tools")/aapt" dump badging /tmp/smoke.apk | grep -E '^(package:|native-code:|application-debuggable)'
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 35
           arch: x86_64
-          profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
+          profile: pixel_4
+          ram-size: 2048M
           disable-animations: false
           script: bash tool/android-smoke.sh
       - uses: actions/upload-artifact@v4
@@ -191,7 +191,7 @@ jobs:
         with:
           name: Android launch
           path: |
-            /tmp/launch.mp4
+            /tmp/home.png
             /tmp/ceramic.png
             /tmp/light-home.png
           retention-days: 5
