@@ -1,7 +1,7 @@
 name: airtrol
 description: AirTrol mobile remote for Android and iOS.
 publish_to: none
-version: 0.3.0+3
+version: 0.4.0+4
 environment:
   sdk: ^3.11.0
 dependencies:

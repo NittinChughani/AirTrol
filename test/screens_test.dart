@@ -184,8 +184,11 @@ void main() {
       expect(driver.sent.last, 'Set');
       await t.pageBack();
       await t.pumpAndSettle();
-      await tap(find.text('All rooms'));
       await snap('home');
+      await tap(find.text('Devices'));
+      await tap(find.text('All rooms'));
+      await snap('devices');
+      await tap(find.text('Home'));
       await tap(find.byTooltip('Add device'));
       await snap('account');
       expect(find.text('Create free account'), findsOneWidget);
@@ -247,8 +250,8 @@ void main() {
       expect(driver.sent.last, 'Home');
       await t.pageBack();
       await t.pumpAndSettle();
-      await tap(find.text('All rooms'));
       await tap(find.text('Devices'));
+      await tap(find.text('All rooms'));
       await tap(find.byTooltip('Manage Lounge TV'));
       await tap(find.text('Customize remote'));
       await tap(find.text('Add quick key'));
@@ -279,8 +282,7 @@ void main() {
       await t.pump(const Duration(seconds: 2));
       await t.pumpAndSettle();
       expect(driver.sent.last, 'Volume up');
-      await t.pageBack();
-      await t.pumpAndSettle();
+      await tap(find.text('Devices'));
       await tap(find.text('Lounge TV'));
       t.view.physicalSize = const Size(320, 640);
       await t.pumpAndSettle();

@@ -8,7 +8,8 @@ import 'catalog.dart';
 import 'dart:io' show Platform;
 import 'control.dart';
 
-import 'dart:ui' show ImageFilter;
+import 'dart:async';
+part 'welcome.dart';
 part 'motion.dart';
 part 'match.dart';
 part 'pad.dart';
@@ -95,10 +96,8 @@ class _AirTrolState extends State<AirTrol> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final light = data.light;
-    final theme = ThemeData(
+  static final _dark = _palette(false), _light = _palette(true);
+  static ThemeData _palette(bool light) => ThemeData(
       useMaterial3: true,
       fontFamily: 'Exo 2',
       brightness: light ? Brightness.light : Brightness.dark,
@@ -131,14 +130,17 @@ class _AirTrolState extends State<AirTrol> {
         ),
       ),
     );
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'AirTrol',
-      theme: theme,
+      theme: data.light ? _light : _dark,
+      themeAnimationDuration: Duration.zero,
       home: start(
         Home(data, widget.control, () async {
           setState(() => data.light = !data.light);
-          await data.save();
+          await data.saveTheme();
         }),
       ),
     );
@@ -227,6 +229,10 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> open(Appliance d) async {
+    if (!d.reconnect) {
+      unawaited(data.remember(d));
+      refresh();
+    }
     if (d.profile == Profile.pointer) {
       await Navigator.push(
         context,
@@ -361,6 +367,7 @@ class _HomeState extends State<Home> {
       );
       if (yes != true || !mounted) return;
       data.devices.remove(d);
+      data.history.remove(d.id);
       if (!data.devices.any((v) => v.room == room)) room = null;
     } else {
       d.pinned = !d.pinned;
@@ -402,7 +409,17 @@ class _HomeState extends State<Home> {
           (d) => d.pinned == pinned && (room == null || room == d.room),
         ),
     ];
-    final hero = items.firstOrNull;
+    final recent = data.recent;
+    final hero = recent.firstOrNull ?? data.devices.firstOrNull;
+    final favorites = data.devices.where((d) => d.pinned && d != hero);
+    final other = recent.where((d) => d != hero && !d.pinned).take(3);
+    Widget shortcut(Appliance d) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(deviceIcon(d.kind), color: context.accent),
+      title: Text(d.name), subtitle: Text(d.room),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => open(d),
+    );
 
     final content = <Widget>[
       Row(
@@ -433,7 +450,7 @@ class _HomeState extends State<Home> {
         ],
       ),
       const SizedBox(height: 22),
-      if (tab == 2) ...[
+      if (tab == 3) ...[
         Text(
           data.account.email == null
               ? 'Guest'
@@ -510,69 +527,17 @@ class _HomeState extends State<Home> {
         const Divider(),
         gap,
         Text('Control through the air.', style: TextStyle(color: context.sub)),
-      ] else if (data.devices.isEmpty) ...[
-        const SizedBox(height: 70),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: CustomPaint(
-            size: const Size.square(82),
-            painter: BrandMark(red, context.fg),
-          ),
-        ),
-        const SizedBox(height: 28),
-        const Text(
-          'Your devices.\nOne remote.',
-          style: TextStyle(
-            fontSize: 40,
-            letterSpacing: -1.5,
-            fontWeight: FontWeight.w700,
-            height: 1.05,
-          ),
-        ),
+      ] else if (tab == 2) ...[
+        const Text('Routines', style: heading),
         gap,
-        Text(
-          'Connect your first device to get started.',
-          style: TextStyle(fontSize: 17, height: 1.4, color: context.sub),
-        ),
-        const SizedBox(height: 30),
-        FilledButton.icon(
-          onPressed: add,
-          icon: const Icon(Icons.add),
-          label: const Text('Add a device'),
-        ),
-        if (data.account.email == null)
-          TextButton(
-            onPressed: () => account(false),
-            child: const Text('Sign in'),
-          ),
+        Routines(data, widget.control, addDevice: add),
       ] else if (tab == 1) ...[
-        Row(
-          children: [
-            const Expanded(child: Text('Devices', style: heading)),
-            TextButton.icon(
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => Routines(data, widget.control),
-                  ),
-                );
-                refresh();
-              },
-              icon: const Icon(Icons.play_circle_outline),
-              label: const Text('Routines'),
-            ),
-          ],
-        ),
+        const Text('Devices', style: heading),
         gap,
-        for (final d in data.devices) device(d),
-        gap,
-        OutlinedButton.icon(
-          onPressed: add,
-          icon: const Icon(Icons.add),
-          label: const Text('Add another device'),
-        ),
-      ] else if (hero != null) ...[
+        if (data.devices.isEmpty)
+          Text('Saved remotes will appear here, grouped by room.',
+              style: TextStyle(color: context.sub)),
+        if (rooms.length > 1)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -610,19 +575,34 @@ class _HomeState extends State<Home> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
-        Text(
-          hero.room,
-          style: TextStyle(
-            fontSize: 14,
-            color: context.sub,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        for (final r in rooms.where((v) => room == null || v == room)) ...[
+          gap,
+          Text(r,style: TextStyle(color: context.sub, fontWeight: FontWeight.w600)),
+          Divider(color: context.edge),
+          for (final d in items.where((v) => v.room == r)) device(d),
+        ],
+        gap,
+        OutlinedButton.icon(onPressed: add, icon: const Icon(Icons.add),
+          label: Text(data.devices.isEmpty ? 'Add a device' : 'Add another device')),
+      ] else if (hero == null) ...[
+        WelcomeRemote(loop: !data.preview),
+        const Text('Your first remote', textAlign: TextAlign.center, style: heading),
+        const SizedBox(height: 10),
+        Text('Add a device to get started.', textAlign: TextAlign.center,
+          style: TextStyle(color: context.sub, fontSize: 17)),
+        const SizedBox(height: 28),
+        FilledButton.icon(onPressed: add, icon: const Icon(Icons.add),
+          label: const Text('Add a device')),
+        if (data.account.email == null)
+          TextButton(onPressed: () => account(false), child: const Text('Sign in')),
+      ] else ...[
+        Text(recent.isEmpty ? hero.room : 'Last used  ·  ${hero.room}',
+          style: TextStyle(fontSize: 15, color: context.sub, fontWeight: FontWeight.w500)),
         const SizedBox(height: 3),
         Row(
           children: [
             Expanded(child: Text(hero.name, style: heading)),
+            if (hero.pinned) Icon(Icons.star_rounded, color: context.accent),
             IconButton(
               tooltip: 'Manage ${hero.name}',
               onPressed: () => edit(hero),
@@ -649,10 +629,17 @@ class _HomeState extends State<Home> {
           icon: const Icon(Icons.settings_remote_outlined),
           label: const Text('Open remote'),
         ),
-        if (items.length > 1) ...[
-          const SizedBox(height: 26),
-          Divider(color: context.edge),
-          for (final d in items.skip(1)) device(d),
+        if (favorites.isNotEmpty) ...[
+          gap, const Text('Favorites', style: sectionTitle),
+          for (final d in favorites) shortcut(d),
+        ],
+        if (data.routines.isNotEmpty) ...[
+          gap, const Text('Quick actions', style: sectionTitle),
+          Routines(data, widget.control, compact: true, addDevice: add),
+        ],
+        if (other.isNotEmpty) ...[
+          gap, const Text('Recent remotes', style: sectionTitle),
+          for (final d in other) shortcut(d),
         ],
       ],
       gap,
@@ -663,9 +650,10 @@ class _HomeState extends State<Home> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
             child: Entrance(
-              key: ValueKey((tab, room)),
+              key: ValueKey(tab),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 14, 24, 106),
+                key: PageStorageKey('dock-$tab'),
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 110),
                 children: content,
               ),
             ),
@@ -683,6 +671,7 @@ class _HomeState extends State<Home> {
   }
 }
 
+const sectionTitle = TextStyle(fontSize: 20, fontWeight: FontWeight.w600);
 const heading = TextStyle(
   fontSize: 32,
   letterSpacing: -1.2,

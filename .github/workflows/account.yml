@@ -1,25 +1,13 @@
-name: Account compatibility
+name: Account checks
 on:
   pull_request:
-    paths: ['.github/workflows/account.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   compatibility:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect public mobile sign-in support
-        run: |
-          npm pack @neon/auth --silent || npm pack @neondatabase/auth --silent
-          tar xf *.tgz
-          grep -rohE '.{0,90}(challenge|session_challenge|[Ss]ession-[Tt]oken|[Ss]ession-[Cc]hallenge).{0,90}' package/dist --include='*.mjs' --include='*.js' | sort -u | head -60
-          node --input-type=module <<'JS'
-          const auth="https://ep-cool-block-bi7jeond.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth";
-          for(const [path,data] of [['get-session',null],['sign-in/social',{provider:'google',callbackURL:'https://br-late-grass-bisuhryh-google.compute.c-5.ap-southeast-1.aws.neon.tech/return?state='+'a'.repeat(48),disableRedirect:true}]]){
-            const r=await fetch(auth+'/'+path,{method:data?'POST':'GET',headers:{Origin:'https://br-late-grass-bisuhryh-google.compute.c-5.ap-southeast-1.aws.neon.tech','Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,redirect:'manual'});
-            const b=await r.json().catch(()=>null);
-            console.log(path,r.status,Object.keys(b||{}),b?.code,b?.url?new URL(b.url).origin:'',b?.url?Array.from(new URL(b.url).searchParams.keys()):[],r.headers.getSetCookie().map(x=>x.split('=')[0]))
-          }
-          const page=await fetch('https://br-late-grass-bisuhryh-google.compute.c-5.ap-southeast-1.aws.neon.tech/return?state='+'a'.repeat(48)+'&neon_auth_session_verifier=test');
-          console.log('mobile return',page.status,(await page.text()).includes('verifier=test'))
-          JS
+      - uses: actions/checkout@v4
+      - name: Check native return and Google authorization
+        run: node --test backend/google/check.mjs

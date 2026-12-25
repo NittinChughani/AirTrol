@@ -461,7 +461,9 @@ class _EditorState extends State<Editor> {
 class Routines extends StatefulWidget {
   final Library data;
   final Control driver;
-  const Routines(this.data, this.driver, {super.key});
+  final bool compact;
+  final VoidCallback addDevice;
+  const Routines(this.data, this.driver, {super.key, required this.addDevice, this.compact = false});
   @override
   State<Routines> createState() => _RoutinesState();
 }
@@ -588,23 +590,30 @@ class _RoutinesState extends State<Routines> {
   }
 
   @override
-  Widget build(BuildContext context) => page(context, 'Routines', [
-    const Text('One tap, several actions', style: heading),
-    gap,
-    const Text(
-      'Keep this screen open and point your phone at any infrared devices.',
-    ),
-    gap,
-    for (final r in widget.data.routines) ...[
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+    if (!widget.compact) ...[
+      if (widget.data.routines.isEmpty) ...[
+        Icon(Icons.playlist_play_rounded, size: 70, color: context.accent),
+        gap,
+        const Text('Build a sequence', style: sectionTitle),
+        const SizedBox(height: 8),
+        const Text('For movie night, turn on the TV, wait a moment, then switch inputs.'),
+      ] else
+        const Text('Keep this screen open and point your phone at any infrared devices.'),
+      gap,
+    ],
+    for (final r in widget.compact ? widget.data.routines.take(3) : widget.data.routines) ...[
       ListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(r.name),
-        subtitle: Text(describe(r)),
-        onTap: running == null ? () => edit(r) : null,
+        subtitle: Text(widget.compact ? '${r.steps.length} actions' : describe(r)),
+        onTap: running == null ? () => widget.compact ? run(r) : edit(r) : null,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
+            if (!widget.compact) IconButton(
               tooltip: 'Delete routine',
               icon: const Icon(Icons.delete_outline),
               onPressed: running != null
@@ -631,11 +640,14 @@ class _RoutinesState extends State<Routines> {
       ),
       Divider(color: context.edge),
     ],
-    gap,
-    FilledButton.icon(
-      onPressed: running == null ? () => edit() : null,
-      icon: const Icon(Icons.add),
-      label: const Text('New routine'),
-    ),
+    if (!widget.compact) ...[
+      gap,
+      if (widget.data.devices.any((d) => !d.reconnect && d.profile != Profile.pointer))
+        FilledButton.icon(onPressed: running == null ? () => edit() : null,
+          icon: const Icon(Icons.add), label: const Text('New routine'))
+      else
+        OutlinedButton.icon(onPressed: widget.addDevice, icon: const Icon(Icons.add),
+          label: const Text('Add a device')),
+    ],
   ]);
 }

@@ -148,6 +148,28 @@ class Library {
   final devices = <Appliance>[];
   final account = Account();
   bool light = false;
+  final history = <String>[];
+  List<Appliance> get recent => [
+    for (final id in history)
+      ...devices.where((d) => d.id == id),
+  ];
+  Future<void> remember(Appliance device) async {
+    history.remove(device.id);
+    history.insert(0,device.id);
+    if (history.length > 8) history.removeLast();
+    if (!preview) {
+      try {
+        await vault.write(key:'recent', value: jsonEncode(history));
+      } catch (_) { /* A shortcut must never block control. */ }
+    }
+  }
+  Future<void> saveTheme() async {
+    if (!preview) {
+      try {
+        await vault.write(key:'appearance',value:light ? 'light' : 'dark');
+      } catch (_) { /* Retain the current appearance in memory. */ }
+    }
+  }
   final routines = <Routine>[];
   static const launch = MethodChannel('airtrol/quick');
   Future<void> publish() async {
@@ -238,10 +260,19 @@ class Library {
   }
 
   Future<void> load() async {
-    final saved = await vault.read(key: 'library');
+    final values = await Future.wait([
+      for (final key in ['library','appearance','recent']) vault.read(key: key),
+    ]);
+    final saved = values.first;
+    light = values[1] == 'light';
+    if (values[2] != null) {
+      try {
+        history.addAll((jsonDecode(values[2]!) as List).whereType<String>().toSet().take(8));
+      } catch (_) { /* Ignore stale history. */ }
+    }
     if (saved == null) return;
     final obj = jsonDecode(saved);
-    light = obj['light'];
+    if (values[1] == null) light = obj['light'] == true;
     routines.addAll(
       (obj['routines'] as List? ?? []).map((e) => Routine.read(e)),
     );

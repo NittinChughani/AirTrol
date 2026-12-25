@@ -177,7 +177,7 @@ class Boot extends StatefulWidget {
 class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
   late final anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1500),
+    duration: const Duration(milliseconds: 1350),
   );
   bool ready = false, failed = false, started = false;
   @override
@@ -185,12 +185,15 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     if (!started) {
       started = true;
-      load();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (!MediaQuery.disableAnimationsOf(context)) anim.forward();
+        load();
+      });
     }
     if (MediaQuery.disableAnimationsOf(context)) {
       anim.value = 1;
-    } else if (!anim.isAnimating && !anim.isCompleted) {
-      anim.forward();
+
     }
   }
 
@@ -259,20 +262,20 @@ class Dock extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 460),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(36),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: RepaintBoundary(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(36),
                   border: Border.all(color: context.edge),
-                  color: context.surface.withValues(alpha: .91),
+                  color: context.surface,
                 ),
                 child: Row(
                   children: [
                     for (final (i, name, symbol) in [
                       (0, 'Home', Icons.home_rounded),
                       (1, 'Devices', Icons.devices_rounded),
-                      (2, 'Profile', Icons.person_rounded),
+                      (2, 'Routines', Icons.play_circle_outline_rounded),
+                      (3, 'Profile', Icons.person_rounded),
                     ])
                       Expanded(
                         child: Semantics(
@@ -304,7 +307,7 @@ class Dock extends StatelessWidget {
                                           : context.sub,
                                     ),
                                   ),
-                                  Text(
+                                  FittedBox(fit: BoxFit.scaleDown, child: Text(
                                     name,
                                     style: TextStyle(
                                       fontSize: 12,
@@ -315,7 +318,7 @@ class Dock extends StatelessWidget {
                                           ? context.fg
                                           : context.sub,
                                     ),
-                                  ),
+                                  )),
                                 ],
                               ),
                             ),
