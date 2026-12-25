@@ -29,9 +29,14 @@ echo 'Release launch reached the four-tab Home screen.'
 # Android shell to avoid restarting UI Automator during the screen transitions.
 adb logcat -v brief ActivityManager:I AndroidRuntime:E flutter:E '*:S' > /tmp/app-log.txt &
 trap 'tail -n 20 /tmp/app-log.txt; free -h; sudo dmesg | grep -Ei "oom|killed process|segfault" | tail -10 || true' EXIT
-adb shell 'input tap 602 1110; sleep 2; input tap 606 772; sleep 2; screencap -p /sdcard/ceramic.png; input tap 116 1110; sleep 3; screencap -p /sdcard/light-home.png'
-adb pull /sdcard/ceramic.png /tmp/ceramic.png
-adb pull /sdcard/light-home.png /tmp/light-home.png
+adb shell 'input tap 602 1110; sleep 2; input tap 606 772; sleep 2'
+adb exec-out screencap -p > /tmp/ceramic.png
+# Verify the saved setting survives process death. The widget suite also covers
+# switching directly from Profile to Home without a restart.
+adb shell am force-stop "$package"
+adb shell am start -W -n "$package/.MainActivity"
+sleep 6
+adb exec-out screencap -p > /tmp/light-home.png
 adb shell pidof "$package"
 adb shell uiautomator dump /sdcard/after.xml
 adb pull /sdcard/after.xml /tmp/after.xml

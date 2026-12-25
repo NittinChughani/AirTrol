@@ -78,6 +78,10 @@ void main() {
     await t.pumpAndSettle();
     expect(library.light,isTrue);
     expect(find.text('Guest'),findsOneWidget);
+    await t.tap(find.text('Home'));
+    await t.pumpAndSettle();
+    expect(find.byType(WelcomeRemote),findsOneWidget);
+    expect(Theme.of(t.element(find.byType(WelcomeRemote))).brightness,Brightness.light);
   });
   test('Last used order is independent of favorites and excludes removed devices',() async {
     final library=Library(preview:true);
