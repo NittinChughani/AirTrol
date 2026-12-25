@@ -1,15 +1,60 @@
 package com.nittinchughani.airtrol
 
 import android.hardware.ConsumerIrManager
+import android.content.Intent
+import android.os.Build
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var quick: MethodChannel? = null
+    private var ready = false
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (ready) intent.getStringExtra("remote")?.let { quick?.invokeMethod("open", it) }
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         val manager = getSystemService(CONSUMER_IR_SERVICE) as? ConsumerIrManager
         val messenger = engine.dartExecutor.binaryMessenger
+        quick = MethodChannel(messenger, "airtrol/quick")
+        quick?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "initial" -> {
+                    ready = true
+                    result.success(intent.getStringExtra("remote"))
+                    intent.removeExtra("remote")
+                }
+                "publish" -> {
+                    val entries = (call.arguments as? List<*>)?.filterIsInstance<Map<*, *>>() ?: emptyList()
+                    val favorites = entries.mapNotNull {
+                        val id = it["id"] as? String ?: return@mapNotNull null
+                        val name = it["name"] as? String ?: return@mapNotNull null
+                        id to name
+                    }
+                    RemoteWidget.refresh(this, favorites.firstOrNull())
+                    if (Build.VERSION.SDK_INT >= 25) {
+                        try {
+                            val shortcuts = getSystemService(ShortcutManager::class.java)
+                            shortcuts?.dynamicShortcuts = favorites.take(4).map { (id, name) ->
+                                ShortcutInfo.Builder(this, id).setShortLabel(name)
+                                    .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                                    .setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
+                                        .putExtra("remote", id)).build()
+                            }
+                        } catch (_: RuntimeException) { /* Launcher disabled or rate limited. */ }
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(messenger, "airtrol/infrared",
             io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->

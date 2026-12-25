@@ -6,7 +6,7 @@ Control through the air.
 
 AirTrol is a Flutter remote for Android and iOS. This development build stores remotes on the phone. GitHub Pages hosts a screenshot gallery only.
 
-![Home, remote library and custom keys](docs/screens.png)
+![Home, TV and climate controls](docs/screens.png)
 
 [Browse the mobile screens](https://nittinchughani.github.io/AirTrol/)
 
@@ -14,9 +14,9 @@ AirTrol is a Flutter remote for Android and iOS. This development build stores r
 
 [Browse all 658 profiles by brand](docs/models.md) · 267 brands · 21 categories
 
-Choose a device, brand and model, or search directly by the number on the back of the remote. Try one command and confirm the response before saving. With an imported profile, use **Edit keys** to pin controls. Use the search field to narrow long lists, such as AC commands by mode, fan and temperature.
+Choose a category, search for a brand, then find the model or the number printed on the remote. Try one command and confirm the response before saving. With an imported profile, use **Edit keys** to pin controls. Use the search field to narrow long lists, such as AC commands by mode, fan and temperature.
 
-The offline catalogue adds 653 infrared profiles, including 432 for air conditioners. Android checks the emitter and carrier frequency before sending. iPhones and Android phones without IR can browse the library and use compatible BRAVIA TVs over local Wi-Fi. Android looks for BRAVIA IRCC services when you open setup. Always check the address against the TV before entering a key. Manual address entry is available on both platforms.
+The offline catalogue adds 653 infrared profiles, including 432 for air conditioners. Android checks the emitter and carrier frequency before sending. iPhones and Android phones without IR can browse the library and use compatible BRAVIA TVs over local Wi-Fi. Android looks for BRAVIA IRCC services after you select Sony TV setup. Always check the address against the TV before entering a key. Manual address entry is available on both platforms.
 
 A profile can refer to a family of appliances or to an original remote. The counts indicate available code sets. Physical compatibility varies by model, region and phone hardware.
 
@@ -34,18 +34,29 @@ These profiles need validation on real appliances. Each setup sends one command 
 
 ## Getting started
 
-1. Open the project in Android Studio with Flutter 3.50.4 and its Android toolchain. For iOS use a Mac with Xcode and select your development team in Runner.
+1. Open the project in Android Studio with Flutter 3.50.4 and its Android toolchain. For iOS use a Mac with Xcode and select your development team in Runner and the widget extension.
 2. Get dependencies from the IDE, select a connected phone and run lib/main.dart.
 3. Choose a profile. To use BRAVIA, enable IP control and configure a pre-shared key on your own TV. Enter its private IPv4 address and the key. Sony IRCC-IP sends that key over unencrypted local HTTP. Use only a trusted home network and a dedicated key.
 4. Confirm the command, then save the remote. Use the device menu to favorite or remove it.
 
-Guests can add two devices. A free Neon Auth account allows additional devices. Signing out preserves saved remotes on this phone. The limit is enforced locally. There is no cloud device sync. Passwords go to Neon Auth over HTTPS. Session cookies and local profiles use platform secure storage. Never commit signing keys, database credentials, TV keys or session cookies.
+Guests can add two devices. A free Neon Auth account allows additional devices. Signing out preserves saved remotes on this phone. The limit is enforced locally. Profile provides optional manual backup and restore. Passwords go to Neon Auth over HTTPS. Session cookies and local profiles use platform secure storage. Never commit signing keys, database credentials, TV keys or session cookies.
+
+## Daily use
+
+- Pin a favorite to open it from the home screen widget. Long-press the app icon for up to four favorite remotes, subject to launcher limits. Opening a shortcut never sends a command.
+- Customize the key order, labels and two- or three-column layout from the device menu. Create a routine with up to 20 actions and pauses of 0–10 seconds. Keep the app open while it runs. Stopping cancels remaining commands.
+- For WLED lights, enter the controller’s private IPv4 address on a trusted network. For Home Assistant, use your HTTPS server, a dedicated access token and a light or media player entity.
+- On either platform, a compatible Broadlink hub connected to Home Assistant can learn named IR keys or transmit supported imported catalogue signals. Enter the remote entity and test a command. Direct IR requires an Android emitter.
+- In Profile, back up devices, layouts and routines to Neon. Restore merges by device ID and routine name. Backing up replaces the previous snapshot. The [database setup](backend/library.sql) requires the Neon Data API and authenticated role.
+- Choose **Share a copy** to transfer one remote to another signed-in user. A code expires in 24 hours or on first redemption. Sharing uses original key labels. Deleting the backup and unused codes leaves local and previously redeemed copies intact. Server addresses, tokens, entity IDs and TV keys stay on the phone. Reconnect network devices after importing on another phone.
 
 ## Checks and previews
 
 Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
 
-Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. Routine automation, iOS discovery and hub integration remain future work.
+Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. BRAVIA discovery on iOS still requires manual entry.
+
+The first launch animation runs for 1.5 seconds and respects system reduced motion. The gallery includes [a recording from the Flutter tests](https://nittinchughani.github.io/AirTrol/launch.png). Exo 2 is bundled under the [SIL Open Font License](assets/Exo2-OFL.txt).
 
 ## Remote sources
 

@@ -2,9 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
+import 'dart:math' show Random;
 import 'catalog.dart';
+part 'network.dart';
+
+String localId() =>
+    base64Url.encode(List.generate(15, (_) => _random.nextInt(256)));
+final _random = Random.secure();
 
 enum Profile {
+  wled('WLED', 'Lighting', 'Wi-Fi'),
+  hub('Broadlink', 'IR hub', 'Home Assistant'),
+  media('Home Assistant', 'Media player', 'Wi-Fi'),
+  light('Home Assistant', 'Lighting', 'Wi-Fi'),
   catalog('Saved remote', 'Device', 'Infrared'),
   sony('Sony BRAVIA', 'TV', 'Wi-Fi'),
   lg('LG TV', 'TV', 'Infrared'),
@@ -24,19 +34,53 @@ class Appliance {
     this.address = '',
     this.key = '',
     this.pinned = false,
+    String? id,
+    this.entity = '',
+    this.group = '',
+    this.columns = 0,
+    List<String>? learned,
+    Map<String, String>? aliases,
     this.codeId = '',
     List<String>? shortcuts,
-  }) : shortcuts = shortcuts ?? [];
-  final String codeId;
+  }) : id = id ?? localId(),
+       learned = learned ?? [],
+       aliases = aliases ?? {},
+       shortcuts = shortcuts ?? [];
+  final String codeId, id;
+  String entity, group, address, key;
+  int columns;
+  final List<String> learned;
+  final Map<String, String> aliases;
+  bool get online => profile.link != 'Infrared' || entity.isNotEmpty;
+  String get link =>
+      profile == Profile.catalog && entity.isNotEmpty ? 'IR hub' : profile.link;
+  bool get reconnect => online && address.isEmpty;
+  Future<List<String>> keys() async => switch (profile) {
+    Profile.catalog => (await codes?.commands())?.keys.toList() ?? [],
+    Profile.lg => _lg.keys.toList(),
+    Profile.sony => _sony.keys.toList(),
+    Profile.ac => ['Off', for (int i = 16; i <= 30; i++) 'Cool $i°C'],
+    Profile.fan => _atomberg.keys.toList(),
+    Profile.projector => _benq.keys.toList(),
+    Profile.hub => [...learned],
+    Profile.media => mediaCommands.keys.toList(),
+    _ => ['On', 'Off', '25%', '50%', '75%', '100%'],
+  };
   final List<String> shortcuts;
   CodeSet? get codes => CodeSet.all[codeId];
   String get label => codes?.label ?? profile.label;
   String get kind => codes?.kind ?? profile.kind;
 
   final Profile profile;
-  final String name, room, address, key;
+  String name, room;
   bool pinned;
   Map<String, dynamic> toJson() => {
+    'id': id,
+    'entity': entity,
+    'group': group,
+    'learned': learned,
+    'aliases': aliases,
+    'columns': columns,
     'profile': profile.name,
     'codeId': codeId,
     'shortcuts': shortcuts,
@@ -50,6 +94,12 @@ class Appliance {
     Profile.values.byName(m['profile']),
     m['name'],
     m['room'],
+    id: m['id'],
+    entity: m['entity'] ?? '',
+    group: m['group'] ?? '',
+    columns: m['columns'] ?? 0,
+    learned: List<String>.from(m['learned'] ?? []),
+    aliases: Map<String, String>.from(m['aliases'] ?? {}),
     address: m['address'],
     key: m['key'],
     pinned: m['pinned'],
@@ -190,6 +240,17 @@ class Control {
     int temp = 24,
     int fan = 5,
   }) async {
+    if (d.reconnect) {
+      throw const Failure('Connect this remote on this phone first.');
+    }
+    if (d.profile == Profile.ac && command.startsWith('Cool ')) {
+      temp = int.parse(command.substring(5, command.length - 2));
+      command = 'Set';
+    }
+    if (d.online && d.profile != Profile.sony) {
+      await networkCommand(d, command);
+      return;
+    }
     if (d.profile != Profile.sony) {
       if (!await emitter()) {
         throw const Failure('This phone has no supported infrared emitter.');

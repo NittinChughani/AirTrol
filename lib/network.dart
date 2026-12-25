@@ -1,0 +1,157 @@
+part of 'control.dart';
+
+const mediaCommands = {
+  'Play / pause': 'media_play_pause',
+  'Volume up': 'volume_up',
+  'Volume down': 'volume_down',
+  'Next': 'media_next_track',
+  'Previous': 'media_previous_track',
+  'Stop': 'media_stop',
+  'On': 'turn_on',
+  'Off': 'turn_off',
+};
+
+Uri homeEndpoint(String address, String service) {
+  final uri = Uri.tryParse(address.trim());
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      !['', '/'].contains(uri.path)) {
+    throw const Failure(
+      'Enter your trusted HTTPS Home Assistant server, including the port if needed.',
+    );
+  }
+  return uri.replace(path: '/api/services/$service');
+}
+
+Future<dynamic> requestJson(
+  Uri url, {
+  String? token,
+  Map? payload,
+  String method = 'POST',
+  Duration timeout = const Duration(seconds: 8),
+}) async {
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 5)
+    ..findProxy = (_) => 'DIRECT';
+  try {
+    final req = await client.openUrl(method, url).timeout(timeout);
+    req.followRedirects = false;
+    req.headers.contentType = ContentType.json;
+    if (token != null) req.headers.set('Authorization', 'Bearer $token');
+    if (payload != null) req.write(jsonEncode(payload));
+    final res = await req.close().timeout(timeout);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw const Failure(
+        'Request declined. Check the connection, access and settings.',
+      );
+    }
+    int bytes = 0;
+    final raw = await res
+        .map((b) {
+          bytes += b.length;
+          if (bytes > 1048576) throw const Failure('Response too large.');
+          return b;
+        })
+        .transform(utf8.decoder)
+        .join()
+        .timeout(timeout);
+    return raw.isEmpty ? null : jsonDecode(raw);
+  } finally {
+    client.close(force: true);
+  }
+}
+
+String broadlink(String signal) {
+  if (signal.startsWith('b')) return 'b64:${signal.substring(1)}';
+  final (hz, v) = packet(signal);
+  if (hz != 38000) {
+    throw const Failure('This key requires a different carrier frequency.');
+  }
+  final bytes = <int>[];
+  for (final us in v) {
+    final ticks = (us * 269 / 8192).round().clamp(1, 65535);
+    if (ticks > 255) {
+      bytes.addAll([0, ticks >> 8, ticks & 255]);
+    } else {
+      bytes.add(ticks);
+    }
+  }
+  bytes.addAll([0, 13, 5]);
+  final raw = [38, 0, bytes.length & 255, bytes.length >> 8, ...bytes];
+  while ((raw.length + 4) % 16 != 0) {
+    raw.add(0);
+  }
+  return 'b64:${base64.encode(raw)}';
+}
+
+Future<void> networkCommand(
+  Appliance d,
+  String key, {
+  bool learn = false,
+}) async {
+  if (d.profile == Profile.wled) {
+    if (!privateHost(d.address) || !(await d.keys()).contains(key)) {
+      throw const Failure('Use your controller’s private IPv4 address.');
+    }
+    final result = await requestJson(
+      Uri.http(d.address, '/json/state'),
+      payload: {
+        'on': key != 'Off',
+        if (key.endsWith('%'))
+          'bri': (int.parse(key.split('%').first) * 255 / 100).round(),
+      },
+    );
+    if (result is! Map || result['success'] != true) {
+      throw const Failure('WLED did not confirm this setting.');
+    }
+    return;
+  }
+  final domain = switch (d.profile) {
+    Profile.light => 'light',
+    Profile.media => 'media_player',
+    _ => 'remote',
+  };
+  if (!RegExp('^$domain[.][a-z0-9_]+\$').hasMatch(d.entity) ||
+      d.key.trim().isEmpty) {
+    throw Failure('Enter a $domain entity and access token.');
+  }
+  final payload = <String, dynamic>{'entity_id': d.entity};
+  late String service;
+  if (domain == 'remote') {
+    service = learn ? 'learn_command' : 'send_command';
+    if (d.profile == Profile.catalog) {
+      final data = (await d.codes?.commands())?[key];
+      if (data == null) throw const Failure('Unavailable key.');
+      payload['command'] = broadlink(data);
+    } else {
+      if (d.group.isEmpty || !validLearned(key)) {
+        throw const Failure('Use a device group and a short command name.');
+      }
+      payload.addAll({
+        'device': d.group,
+        'command': key,
+        if (learn) 'command_type': 'ir',
+      });
+    }
+  } else if (domain == 'light') {
+    service = key == 'Off' ? 'turn_off' : 'turn_on';
+    if (key.endsWith('%')) {
+      payload['brightness_pct'] = int.parse(key.split('%').first);
+    }
+  } else {
+    service =
+        mediaCommands[key] ?? (throw const Failure('Unknown media command.'));
+  }
+  await requestJson(
+    homeEndpoint(d.address, '$domain/$service'),
+    token: d.key,
+    payload: payload,
+    timeout: Duration(seconds: learn ? 45 : 8),
+  );
+}
+
+bool validLearned(String v) => RegExp(r'^[a-zA-Z0-9 _-]{1,40}$').hasMatch(v);

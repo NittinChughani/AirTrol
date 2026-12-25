@@ -1,6 +1,8 @@
 part of 'main.dart';
 
 IconData deviceIcon(String kind) => switch (kind) {
+  'Media player' => Icons.play_circle_outline,
+  'IR hub' => Icons.router_outlined,
   'TV' => Icons.tv_rounded,
   'Air conditioner' => Icons.ac_unit_rounded,
   'Fan' => Icons.wind_power_outlined,
@@ -30,6 +32,10 @@ class Choice {
 
 final choices = [
   const Choice(Profile.sony, 'Sony', 'Wi-Fi · Pre-shared key'),
+  const Choice(Profile.wled, 'WLED', 'Local Wi-Fi'),
+  const Choice(Profile.light, 'Home Assistant', 'Light entity'),
+  const Choice(Profile.media, 'Home Assistant', 'Media player entity'),
+  const Choice(Profile.hub, 'Broadlink', 'Learn IR keys via Home Assistant'),
   const Choice(Profile.lg, 'LG', 'Infrared · NEC 04 FB'),
   const Choice(Profile.ac, 'LG', 'Infrared · 28-bit cooling'),
   const Choice(Profile.fan, 'Atomberg', 'Infrared · 00 F3'),
@@ -65,7 +71,6 @@ class _BrowserState extends State<Browser> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isAndroid) scan();
   }
 
   Future<void> scan() async {
@@ -87,6 +92,7 @@ class _BrowserState extends State<Browser> {
   }
 
   void change(String? type, String? maker) {
+    if (type == 'TV' && maker == 'Sony' && Platform.isAndroid) scan();
     search.clear();
     FocusScope.of(context).unfocus();
     if (scroll.hasClients) scroll.jumpTo(0);
@@ -127,6 +133,9 @@ class _BrowserState extends State<Browser> {
       'TV',
       'Air conditioner',
       'Fan',
+      'Lighting',
+      'IR hub',
+      'Media player',
       'Projector',
       'Soundbar',
       'Speaker',
@@ -161,49 +170,12 @@ class _BrowserState extends State<Browser> {
     if (top && q.isEmpty) {
       rows.addAll([
         gap,
-        Row(
-          children: [
-            Text(
-              'Local Wi-Fi',
-              style: TextStyle(
-                color: context.accent,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const Spacer(),
-            if (Platform.isAndroid)
-              IconButton(
-                tooltip: 'Search again',
-                onPressed: scanning ? null : scan,
-                icon: const Icon(Icons.refresh),
-              ),
-          ],
-        ),
-        for (final ip in found)
-          row(
-            'BRAVIA candidate',
-            ip,
-            Icons.wifi,
-            () => widget.choose(choices.first, ip),
-            active: true,
-          ),
-        row(
-          'Sony BRAVIA',
-          scanning ? 'Looking for nearby TVs…' : 'Enter TV address and key',
-          Icons.wifi,
-          () => widget.choose(choices.first, ''),
-        ),
-        Divider(color: context.edge, height: 26),
-        Text(
-          'Browse by device',
-          style: TextStyle(color: context.accent, fontWeight: FontWeight.w600),
-        ),
         for (final k in kinds)
           row(k, brandCount(k), deviceIcon(k), () => change(k, null)),
       ]);
-    } else if (!top && brand == null && q.isEmpty) {
+    } else if (!top && brand == null) {
       String initial = '';
-      for (final b in brands) {
+      for (final b in brands.where((b) => matches(b, q))) {
         final letter = b[0].toUpperCase();
         if (initial != letter) {
           initial = letter;
@@ -239,14 +211,39 @@ class _BrowserState extends State<Browser> {
         rows.add(Divider(height: 1, color: context.edge));
       }
     } else {
+      if (brand == 'Sony' && kind == 'TV' && Platform.isAndroid) {
+        rows.add(
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.wifi),
+            title: Text(
+              scanning ? 'Searching local Wi-Fi…' : 'Find nearby BRAVIA TVs',
+            ),
+            onTap: scan,
+          ),
+        );
+        for (final ip in found) {
+          rows.add(
+            row(
+              'BRAVIA candidate',
+              ip,
+              Icons.wifi,
+              () => widget.choose(choices.first, ip),
+              active: true,
+            ),
+          );
+        }
+      }
       for (final c in filtered.where(
         (c) => matches('${c.brand} ${c.title} ${c.kind} ${c.detail}', q),
       )) {
-        final ok = widget.ir || c.profile == Profile.sony;
+        final ok = widget.ir || c.profile.link != 'Infrared' || c.entry != null;
         rows.add(
           row(
             brand == null && c.entry != null ? c.entry!.label : c.title,
-            '${c.kind} · ${c.info}',
+            !widget.ir && c.entry != null
+                ? 'Broadlink hub required · ${c.entry!.count} keys'
+                : '${c.kind} · ${c.info}',
             deviceIcon(c.kind),
             ok ? () => widget.choose(c, '') : null,
           ),
@@ -269,72 +266,83 @@ class _BrowserState extends State<Browser> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) (widget.closeForm ?? back)();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: BackButton(onPressed: back),
-          title: Text(
-            top
-                ? 'Add device'
-                : brand == null
-                ? kind!
-                : '$kind · Models',
+      child: Entrance(
+        key: ValueKey((kind, brand)),
+        child: Scaffold(
+          appBar: AppBar(
+            leading: BackButton(onPressed: back),
+            title: Text(
+              top
+                  ? 'Add device'
+                  : brand == null
+                  ? kind!
+                  : '$kind · Models',
+            ),
           ),
-        ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: ListView.builder(
-                controller: scroll,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                itemCount: rows.length + 1,
-                itemBuilder: (c, i) => i == 0
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            brand ??
-                                (top ? 'Find your remote' : 'Choose a brand'),
-                            style: heading,
-                          ),
-                          const SizedBox(height: 7),
-                          Text(
-                            brand == null
-                                ? '${brands.length} brands · ${filtered.length} profiles'
-                                : 'Match the model on your device or remote.',
-                            style: TextStyle(color: context.sub, fontSize: 16),
-                          ),
-                          gap,
-                          TextField(
-                            controller: search,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              prefixIcon: const Icon(Icons.search),
-                              hintText: brand == null
-                                  ? 'Brand or model number'
-                                  : 'Model number',
-                              suffixIcon: q.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Clear search',
-                                      icon: const Icon(Icons.close),
-                                      onPressed: () => setState(search.clear),
-                                    ),
-                            ),
-                          ),
-                          if (!widget.ir) ...[
-                            gap,
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: ListView.builder(
+                  controller: scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                  itemCount: rows.length + 1,
+                  itemBuilder: (c, i) => i == 0
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              'No infrared emitter detected. You can browse infrared profiles and connect a compatible Wi-Fi TV.',
-                              style: TextStyle(color: context.sub),
+                              brand ??
+                                  (top ? 'Find your remote' : 'Choose a brand'),
+                              style: heading,
                             ),
+                            const SizedBox(height: 7),
+                            Text(
+                              brand == null
+                                  ? top
+                                        ? '658 profiles · Wi-Fi and infrared'
+                                        : '${brands.length} brands · ${filtered.length} profiles'
+                                  : 'Match the model on your device or remote.',
+                              style: TextStyle(
+                                color: context.sub,
+                                fontSize: 16,
+                              ),
+                            ),
+                            gap,
+                            if (!top)
+                              TextField(
+                                controller: search,
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.search),
+                                  hintText: brand == null
+                                      ? 'Search brands'
+                                      : 'Model number',
+                                  suffixIcon: q.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: 'Clear search',
+                                          icon: const Icon(Icons.close),
+                                          onPressed: () =>
+                                              setState(search.clear),
+                                        ),
+                                ),
+                              ),
+                            if (!widget.ir && top) ...[
+                              gap,
+                              Text(
+                                'No infrared emitter detected. Use Wi-Fi or a Broadlink hub through Home Assistant.',
+                                style: TextStyle(color: context.sub),
+                              ),
+                            ],
+                            if (!top) gap,
+                            if (rows.isEmpty) const Text('No matching brands.'),
                           ],
-                          if (!top || q.isNotEmpty) gap,
-                        ],
-                      )
-                    : rows[i - 1],
+                        )
+                      : rows[i - 1],
+                ),
               ),
             ),
           ),

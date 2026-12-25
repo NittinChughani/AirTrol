@@ -23,6 +23,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub --dart-define=CAPTURE=true
+      - run: python3 tool/launch.py
       - run: cp tool/gallery.html preview-output/index.html
       - run: cp docs/icon.png preview-output/
       - uses: actions/upload-artifact@v4

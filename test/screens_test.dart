@@ -24,6 +24,12 @@ class Fake extends Control {
   }
 }
 
+class PreviewLibrary extends Library {
+  PreviewLibrary() : super(preview: true);
+  @override
+  Future<void> load() async {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -31,6 +37,9 @@ void main() {
     await CodeSet.all.values
         .firstWhere((e) => e.model == 'BN59-01330C')
         .commands();
+    await (FontLoader(
+      'Exo 2',
+    )..addFont(rootBundle.load('assets/Exo2.ttf'))).load();
     final dir = Platform.environment['FLUTTER_ROOT'];
     final font = FontLoader('Roboto');
     for (final style in ['Regular', 'Medium', 'Bold', 'Light']) {
@@ -43,6 +52,45 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
+  });
+  testWidgets('Capture the actual launch frames', (t) async {
+    if (!const bool.fromEnvironment('CAPTURE')) return;
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final key = GlobalKey();
+    final data = PreviewLibrary();
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            fontFamily: 'Exo 2',
+            scaffoldBackgroundColor: ink,
+            brightness: Brightness.dark,
+          ),
+          home: Boot(data, AirTrol(data), onReady: () {}),
+        ),
+      ),
+    );
+    await t.pump();
+    for (int i = 0; i <= 36; i++) {
+      if (i > 0) await t.pump(const Duration(microseconds: 41667));
+      final box =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await t.runAsync(() async {
+        final image = await box.toImage();
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        Directory('build/launch').createSync(recursive: true);
+        File(
+          'build/launch/$i.png',
+        ).writeAsBytesSync(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+    await t.pumpAndSettle();
+    expect(find.text('Add a device'), findsOneWidget);
   });
   testWidgets(
     'Add, verify and control a remote, switch rooms and request a free account',
@@ -90,14 +138,15 @@ void main() {
       await snap('start');
       await tap(find.text('Add a device'));
       await snap('models');
+      expect(find.byType(TextField), findsNothing);
       await tap(find.text('TV'));
       await snap('brands');
       await t.scrollUntilVisible(
-        find.text('LG'),
+        find.widgetWithText(ListTile, 'LG'),
         210,
         scrollable: find.byType(Scrollable).first,
       );
-      await tap(find.text('LG'));
+      await tap(find.widgetWithText(ListTile, 'LG'));
       await tap(find.text('LG TV'));
       await t.enterText(find.byType(TextField).first, 'Lounge TV');
       await tap(find.text('Test volume +'));
@@ -109,7 +158,9 @@ void main() {
       await t.pageBack();
       await t.pumpAndSettle();
       await tap(find.byTooltip('Add device'));
-      await searchRemote('LG AC');
+      await tap(find.text('Air conditioner'));
+      await searchRemote('LG');
+      await tap(find.widgetWithText(ListTile, 'LG'));
       await tap(find.widgetWithText(ListTile, 'LG AC').first);
       await t.enterText(find.byType(TextField).first, 'Bedroom AC');
       await t.enterText(find.byType(TextField).last, 'Bedroom');
@@ -129,7 +180,8 @@ void main() {
       expect(find.text('Create free account'), findsOneWidget);
       await t.pageBack();
       await t.pumpAndSettle();
-      await tap(find.text('Settings'));
+      await tap(find.text('Profile'));
+      await snap('profile');
       await tap(find.text('Ceramic light theme'));
       await tap(find.text('Home'));
       await snap('ceramic');
@@ -137,12 +189,15 @@ void main() {
       await snap('light');
       await t.pageBack();
       await t.pumpAndSettle();
-      await tap(find.text('Settings'));
+      await tap(find.text('Profile'));
       await tap(find.text('Ceramic light theme'));
       l.account.email = 'sample@example.invalid';
       for (final p in [Profile.fan, Profile.projector]) {
         await tap(find.byTooltip('Add device'));
-        await searchRemote(p.label);
+        await tap(find.text(p.kind));
+        final brand = p.label.split(' ').first;
+        await searchRemote(brand);
+        await tap(find.widgetWithText(ListTile, brand));
         await tap(find.widgetWithText(ListTile, p.label).first);
         await tap(find.text(p == Profile.fan ? 'Test fan light' : 'Test menu'));
         await tap(find.text('Yes'));
@@ -154,10 +209,12 @@ void main() {
         await t.pumpAndSettle();
       }
       await tap(find.byTooltip('Add device'));
+      await tap(find.text('TV'));
       await searchRemote('Samsung');
+      await tap(find.widgetWithText(ListTile, 'Samsung'));
       await snap('samsung');
       await searchRemote('BN5901330C');
-      await tap(find.text('Samsung BN59-01330C'));
+      await tap(find.text('BN59-01330C'));
       await tap(find.text('Choose a test command'));
       await tap(find.text('Up'));
       await tap(find.text('Test Up'));
@@ -179,6 +236,38 @@ void main() {
       await t.pumpAndSettle();
       await tap(find.text('All rooms'));
       await tap(find.text('Devices'));
+      await tap(find.byTooltip('Manage Lounge TV'));
+      await tap(find.text('Customize remote'));
+      await tap(find.text('Add quick key'));
+      await tap(find.text('Mute'));
+      await tap(find.text('Add quick key'));
+      await tap(find.text('Power'));
+      await tap(find.byTooltip('Move up').last);
+      await snap('layout');
+      await tap(find.text('Save layout'));
+      expect(l.devices.first.shortcuts, ['Power', 'Mute']);
+      await tap(find.text('Profile'));
+      await tap(find.text('Sync and sharing'));
+      await snap('sync');
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await tap(find.text('Devices'));
+      await tap(find.text('Routines'));
+      await tap(find.text('New routine'));
+      await t.enterText(find.byType(TextFormField), 'Movie night');
+      await tap(find.text('Lounge TV'));
+      await tap(find.text('Power'));
+      await tap(find.text('Lounge TV').last);
+      await tap(find.text('Volume up'));
+      await tap(find.text('Save routine'));
+      await snap('routines');
+      await tap(find.byTooltip('Run routine'));
+      await tap(find.text('Confirm'));
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(driver.sent.last, 'Volume up');
+      await t.pageBack();
+      await t.pumpAndSettle();
       await tap(find.text('Lounge TV'));
       t.view.physicalSize = const Size(320, 640);
       await t.pumpAndSettle();

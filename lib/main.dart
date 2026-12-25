@@ -8,6 +8,9 @@ import 'catalog.dart';
 import 'dart:io' show Platform;
 import 'control.dart';
 
+import 'dart:ui' show ImageFilter;
+part 'motion.dart';
+part 'features.dart';
 part 'remote.dart';
 part 'browse.dart';
 part 'keypad.dart';
@@ -16,30 +19,13 @@ part 'setup.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
-    for (final name in ['SmartIR', 'Flipper-IRDB']) {
+    for (final name in ['SmartIR', 'Flipper-IRDB', 'Exo2']) {
       yield LicenseEntryWithLineBreaks([
         name,
       ], await rootBundle.loadString('assets/$name-LICENSE'));
     }
   });
-  await CodeSet.load();
   final library = Library();
-  try {
-    await library.load();
-  } catch (_) {
-    runApp(
-      const MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Text(
-              'Could not open secure storage. Unlock your phone and restart AirTrol.',
-            ),
-          ),
-        ),
-      ),
-    );
-    return;
-  }
   runApp(AirTrol(library));
 }
 
@@ -83,6 +69,15 @@ class _AirTrolState extends State<AirTrol> {
     if (!data.preview) restore();
   }
 
+  Widget start(Widget home) => data.preview
+      ? home
+      : Boot(
+          data,
+          home,
+          onReady: () {
+            if (mounted) setState(() {});
+          },
+        );
   Future<void> restore() async {
     try {
       await data.account.restore();
@@ -97,7 +92,7 @@ class _AirTrolState extends State<AirTrol> {
     final light = data.light;
     final theme = ThemeData(
       useMaterial3: true,
-      fontFamily: 'Roboto',
+      fontFamily: 'Exo 2',
       brightness: light ? Brightness.light : Brightness.dark,
       scaffoldBackgroundColor: light ? const Color(0xffeae6da) : ink,
       colorScheme: ColorScheme.fromSeed(
@@ -116,7 +111,7 @@ class _AirTrolState extends State<AirTrol> {
         style: FilledButton.styleFrom(
           minimumSize: const Size(56, 56),
           textStyle: const TextStyle(
-            fontFamily: 'Roboto',
+            fontFamily: 'Exo 2',
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -132,10 +127,12 @@ class _AirTrolState extends State<AirTrol> {
       debugShowCheckedModeBanner: false,
       title: 'AirTrol',
       theme: theme,
-      home: Home(data, widget.control, () async {
-        setState(() => data.light = !data.light);
-        await data.save();
-      }),
+      home: start(
+        Home(data, widget.control, () async {
+          setState(() => data.light = !data.light);
+          await data.save();
+        }),
+      ),
     );
   }
 }
@@ -157,10 +154,47 @@ class _HomeState extends State<Home> {
     if (mounted) setState(() {});
   }
 
-  Future<void> account() async {
+  @override
+  void initState() {
+    super.initState();
+    if (!data.preview) {
+      Library.launch.setMethodCallHandler((call) async {
+        if (call.method == 'open') route(call.arguments);
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        try {
+          final id = await Library.launch.invokeMethod<String>('initial');
+          if (id != null && mounted) route(id);
+          await data.publish();
+        } catch (_) {}
+      });
+    }
+  }
+
+  void route(String id) {
+    if (!mounted) return;
+    final d = data.devices
+        .where((v) => id == 'favorite' ? v.pinned : v.id == id)
+        .firstOrNull;
+    if (d == null && id == 'favorite') {
+      context.say('Add a device to favorites from its menu.');
+    }
+    if (d != null) {
+      Navigator.popUntil(context, (r) => r.isFirst);
+      open(d);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (!data.preview) Library.launch.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  Future<void> account([bool create = true]) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => SignIn(data.account)),
+      MaterialPageRoute(builder: (_) => SignIn(data.account, create: create)),
     );
     refresh();
   }
@@ -185,10 +219,23 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> open(Appliance d) async {
+    if (d.reconnect) {
+      await reconnect(context, d, data, widget.control);
+      refresh();
+      return;
+    }
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => d.profile == Profile.catalog
+        builder: (_) =>
+            [
+                  Profile.catalog,
+                  Profile.hub,
+                  Profile.light,
+                  Profile.media,
+                  Profile.wled,
+                ].contains(d.profile) ||
+                d.columns != 0
             ? Keypad(d, widget.control, data)
             : Remote(d, widget.control),
       ),
@@ -199,10 +246,12 @@ class _HomeState extends State<Home> {
   Future<void> edit(Appliance d) async {
     final selection = await showModalBottomSheet<int>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               title: Text(d.name),
@@ -216,6 +265,23 @@ class _HomeState extends State<Home> {
               onTap: () => Navigator.pop(c, 1),
             ),
             ListTile(
+              leading: const Icon(Icons.tune),
+              title: const Text('Customize remote'),
+              onTap: () => Navigator.pop(c, 3),
+            ),
+            if (d.online)
+              ListTile(
+                leading: const Icon(Icons.wifi),
+                title: const Text('Reconnect'),
+                onTap: () => Navigator.pop(c, 5),
+              ),
+            if (data.account.email != null)
+              ListTile(
+                leading: const Icon(Icons.group_add_outlined),
+                title: const Text('Share a copy'),
+                onTap: () => Navigator.pop(c, 4),
+              ),
+            ListTile(
               leading: const Icon(Icons.delete_outline),
               title: const Text('Remove device'),
               onTap: () => Navigator.pop(c, 2),
@@ -226,6 +292,25 @@ class _HomeState extends State<Home> {
       ),
     );
     if (selection == null || !mounted) return;
+    if (selection == 5) {
+      await reconnect(context, d, data, widget.control);
+      refresh();
+      return;
+    }
+    if (selection == 3) {
+      final previousRoom = d.room;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => Editor(data, d)),
+      );
+      if (room == previousRoom) room = d.room;
+      refresh();
+      return;
+    }
+    if (selection == 4) {
+      await shareRemote(context, d, data);
+      return;
+    }
     if (selection == 2) {
       final yes = await showDialog<bool>(
         context: context,
@@ -264,7 +349,7 @@ class _HomeState extends State<Home> {
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
     ),
     subtitle: Text(
-      '${d.room} · ${d.profile.link}',
+      '${d.room} · ${d.reconnect ? 'Reconnect' : d.link}',
       style: TextStyle(color: context.sub),
     ),
     trailing: Row(
@@ -290,7 +375,7 @@ class _HomeState extends State<Home> {
         ),
     ];
     final hero = items.firstOrNull;
-    final profile = hero?.profile;
+
     final content = <Widget>[
       Row(
         children: [
@@ -302,8 +387,8 @@ class _HomeState extends State<Home> {
           const Text(
             'AirTrol',
             style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              fontSize: 26,
               letterSpacing: -1.1,
             ),
           ),
@@ -321,20 +406,66 @@ class _HomeState extends State<Home> {
       ),
       const SizedBox(height: 22),
       if (tab == 2) ...[
-        const Text('Settings', style: heading),
-        gap,
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(data.account.email ?? 'Guest'),
-          subtitle: Text(
-            data.account.email == null
-                ? 'Save two devices without an account'
-                : 'Devices stay on this phone',
-          ),
-          leading: const Icon(Icons.person_outline),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: account,
+        Text(
+          data.account.email == null
+              ? 'Guest'
+              : data.account.name ?? 'Your profile',
+          style: heading,
         ),
+        gap,
+        if (data.account.email == null) ...[
+          Text(
+            'Keep two remotes on this phone. Create a free account for more devices, backup and sharing.',
+            style: TextStyle(fontSize: 16, height: 1.5, color: context.sub),
+          ),
+          gap,
+          FilledButton(onPressed: account, child: const Text('Create account')),
+          TextButton(
+            onPressed: () => account(false),
+            child: const Text('Sign in'),
+          ),
+        ] else ...[
+          Text(data.account.email!, style: TextStyle(color: context.sub)),
+          gap,
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Edit display name'),
+            onTap: () async {
+              final v = await ask(
+                context,
+                'Display name',
+                data.account.name ?? '',
+              );
+              if (v == null || !context.mounted) return;
+              await guard(context, () async {
+                await data.account.rename(v);
+                refresh();
+              });
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.cloud_outlined),
+            title: const Text('Sync and sharing'),
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => SyncPage(data)),
+              );
+              room = null;
+              refresh();
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.logout),
+            title: const Text('Sign out'),
+            onTap: account,
+          ),
+        ],
+        gap,
+        Divider(color: context.edge),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: data.light,
@@ -352,26 +483,59 @@ class _HomeState extends State<Home> {
         gap,
         Text('Control through the air.', style: TextStyle(color: context.sub)),
       ] else if (data.devices.isEmpty) ...[
-        const SizedBox(height: 42),
-        const SizedBox(
-          height: 210,
-          child: CustomPaint(painter: Product(false)),
+        const SizedBox(height: 70),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: CustomPaint(
+            size: const Size.square(82),
+            painter: BrandMark(red, context.fg),
+          ),
         ),
-        gap,
-        const Text('Your first remote', style: heading),
+        const SizedBox(height: 28),
+        const Text(
+          'Your devices.\nOne remote.',
+          style: TextStyle(
+            fontSize: 40,
+            letterSpacing: -1.5,
+            fontWeight: FontWeight.w700,
+            height: 1.05,
+          ),
+        ),
         gap,
         Text(
-          'Add a TV on your Wi-Fi network or use a compatible Android phone’s infrared emitter.',
-          style: TextStyle(fontSize: 17, height: 1.45, color: context.sub),
+          'Connect your first device to get started.',
+          style: TextStyle(fontSize: 17, height: 1.4, color: context.sub),
         ),
-        gap,
-        FilledButton(onPressed: add, child: const Text('Add a device')),
-        TextButton(
-          onPressed: account,
-          child: Text(data.account.email ?? 'Sign in'),
+        const SizedBox(height: 30),
+        FilledButton.icon(
+          onPressed: add,
+          icon: const Icon(Icons.add),
+          label: const Text('Add a device'),
         ),
+        if (data.account.email == null)
+          TextButton(
+            onPressed: () => account(false),
+            child: const Text('Sign in'),
+          ),
       ] else if (tab == 1) ...[
-        const Text('Devices', style: heading),
+        Row(
+          children: [
+            const Expanded(child: Text('Devices', style: heading)),
+            TextButton.icon(
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => Routines(data, widget.control),
+                  ),
+                );
+                refresh();
+              },
+              icon: const Icon(Icons.play_circle_outline),
+              label: const Text('Routines'),
+            ),
+          ],
+        ),
         gap,
         for (final d in data.devices) device(d),
         gap,
@@ -390,7 +554,8 @@ class _HomeState extends State<Home> {
                   padding: const EdgeInsets.only(right: 22),
                   child: InkWell(
                     onTap: () => setState(() => room = r),
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: motion(context, 180),
                       alignment: Alignment.center,
                       height: 48,
                       decoration: BoxDecoration(
@@ -417,7 +582,16 @@ class _HomeState extends State<Home> {
             ],
           ),
         ),
-        const SizedBox(height: 30),
+        const SizedBox(height: 24),
+        Text(
+          hero.room,
+          style: TextStyle(
+            fontSize: 14,
+            color: context.sub,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 3),
         Row(
           children: [
             Expanded(child: Text(hero.name, style: heading)),
@@ -429,7 +603,7 @@ class _HomeState extends State<Home> {
           ],
         ),
         Text(
-          '${hero.label}   /   ${profile!.link}',
+          '${hero.label}   /   ${hero.reconnect ? 'Reconnect' : hero.link}',
           style: TextStyle(color: context.sub, fontSize: 15),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -460,35 +634,23 @@ class _HomeState extends State<Home> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 14, 24, 16),
-              children: content,
+            child: Entrance(
+              key: ValueKey((tab, room)),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 106),
+                children: content,
+              ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        height: 72,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        indicatorColor: context.accent.withValues(alpha: .18),
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.devices_rounded),
-            label: 'Devices',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.tune_rounded),
-            label: 'Settings',
-          ),
-        ],
-      ),
+      extendBody: true,
+      bottomNavigationBar: Dock(tab, (i) {
+        if (tab != i) {
+          HapticFeedback.selectionClick();
+          setState(() => tab = i);
+        }
+      }),
     );
   }
 }
@@ -607,7 +769,8 @@ class Product extends CustomPainter {
 
 class BrandMark extends CustomPainter {
   final Color accent, dot;
-  const BrandMark(this.accent, this.dot);
+  final double t;
+  const BrandMark(this.accent, this.dot, [this.t = 1]);
   @override
   void paint(Canvas c, Size size) {
     c.translate(size.width / 2, size.height / 2);
@@ -620,13 +783,39 @@ class BrandMark extends CustomPainter {
       ..lineTo(-4.65, -7.1)
       ..cubicTo(-6.15, -7.1, -6.85, -8.5, -5.7, -9.75)
       ..close();
+    double progress(double start, double end) => Curves.easeOutCubic.transform(
+      ((t - start) / (end - start)).clamp(0, 1),
+    );
     for (int i = 0; i < 4; i++) {
-      c.drawPath(key, Paint()..color = i.isEven ? accent : dot);
+      final v = i.isEven ? progress(.01, .36) : progress(.08, .41);
+      c.save();
+      c.translate(0, -17 * (1 - v));
+      c.drawPath(
+        key,
+        Paint()..color = (i.isEven ? accent : dot).withValues(alpha: v),
+      );
+      c.restore();
       c.rotate(math.pi / 2);
     }
-    c.drawCircle(Offset.zero, 3.75, Paint()..color = accent);
+    final ripple = progress(.36, .79);
+    if (ripple > 0 && ripple < 1) {
+      c.drawCircle(
+        Offset.zero,
+        3 + 21 * ripple,
+        Paint()
+          ..color = accent.withValues(alpha: .7 * (1 - ripple))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .32,
+      );
+    }
+    c.drawCircle(
+      Offset.zero,
+      3.75 * Curves.easeOutBack.transform(((t - .23) / .22).clamp(0, 1)),
+      Paint()..color = accent,
+    );
   }
 
   @override
-  bool shouldRepaint(BrandMark old) => old.accent != accent || old.dot != dot;
+  bool shouldRepaint(BrandMark old) =>
+      old.accent != accent || old.dot != dot || old.t != t;
 }

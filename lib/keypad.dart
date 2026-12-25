@@ -2,7 +2,8 @@ part of 'main.dart';
 
 class CommandPicker extends StatefulWidget {
   final List<String> commands;
-  const CommandPicker(this.commands, {super.key});
+  final String title;
+  const CommandPicker(this.commands, {super.key, this.title = "Test command"});
   @override
   State<CommandPicker> createState() => _CommandPickerState();
 }
@@ -23,7 +24,7 @@ class _CommandPickerState extends State<CommandPicker> {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('Test command', style: heading)),
+              Expanded(child: Text(widget.title, style: heading)),
               IconButton(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
@@ -67,7 +68,7 @@ class Keypad extends StatefulWidget {
 
 class _KeypadState extends State<Keypad> {
   Appliance get d => widget.item;
-  late final loaded = d.codes?.commands();
+  late final loaded = d.keys();
   final search = TextEditingController();
   String? status, mode;
   bool busy = false, editing = false;
@@ -104,7 +105,7 @@ class _KeypadState extends State<Keypad> {
     });
     try {
       await widget.control.send(d, key);
-      status = 'Sent by IR · $key';
+      status = 'Sent · $key';
     } catch (e) {
       status = e is Failure ? e.message : 'Could not transmit this command.';
     } finally {
@@ -134,16 +135,16 @@ class _KeypadState extends State<Keypad> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
-          child: FutureBuilder<Map<String, String>>(
+          child: FutureBuilder<List<String>>(
             future: loaded,
             builder: (context, snapshot) {
-              if (snapshot.hasError || loaded == null) {
+              if (snapshot.hasError) {
                 return const Text('Profile unavailable. Add a new remote.');
               }
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Skeleton();
               }
-              final keys = snapshot.data!.keys;
+              final keys = snapshot.data!;
               final groups = keys
                   .where((k) => k.contains(' · '))
                   .map((k) => k.split(' · ').first)
@@ -173,6 +174,7 @@ class _KeypadState extends State<Keypad> {
                   .where((k) => k == 'Enter' || k == 'OK')
                   .firstOrNull;
               final pad =
+                  d.columns == 0 &&
                   !large &&
                   !editing &&
                   center != null &&
@@ -214,7 +216,7 @@ class _KeypadState extends State<Keypad> {
                         editing
                             ? 'Tap keys to pin or unpin them. No signal will be sent.'
                             : status ??
-                                  '${d.room} · Infrared · ${keys.length} keys',
+                                  '${d.room} · ${d.link} · ${keys.length} keys',
                         style: TextStyle(
                           color: editing || status != null
                               ? context.accent
@@ -268,7 +270,9 @@ class _KeypadState extends State<Keypad> {
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         itemCount: filtered.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: large ? 2 : 3,
+                          crossAxisCount: d.columns == 0
+                              ? (large ? 2 : 3)
+                              : d.columns,
                           mainAxisExtent: large ? 86 : 72,
                           mainAxisSpacing: 10,
                           crossAxisSpacing: 10,
@@ -279,62 +283,64 @@ class _KeypadState extends State<Keypad> {
                           final power =
                               k.toLowerCase() == 'power' ||
                               k.toLowerCase() == 'off';
-                          return Tooltip(
-                            message: k == 'Back' ? 'Remote back' : k,
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    mid ? 40 : 20,
+                          return Tactile(
+                            child: Tooltip(
+                              message: k == 'Back' ? 'Remote back' : k,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
                                   ),
-                                ),
-                                side: BorderSide(
-                                  color: starred
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      mid ? 40 : 20,
+                                    ),
+                                  ),
+                                  side: BorderSide(
+                                    color: starred
+                                        ? context.accent
+                                        : context.edge,
+                                  ),
+                                  backgroundColor: mid
                                       ? context.accent
-                                      : context.edge,
+                                      : starred
+                                      ? context.accent.withValues(alpha: .11)
+                                      : context.surface,
+                                  foregroundColor: mid
+                                      ? (context.night ? ink : ivory)
+                                      : power || starred
+                                      ? context.accent
+                                      : context.fg,
                                 ),
-                                backgroundColor: mid
-                                    ? context.accent
-                                    : starred
-                                    ? context.accent.withValues(alpha: .11)
-                                    : context.surface,
-                                foregroundColor: mid
-                                    ? (context.night ? ink : ivory)
-                                    : power || starred
-                                    ? context.accent
-                                    : context.fg,
-                              ),
-                              onPressed: () => press(k),
-                              child: pad && arrows.containsKey(k)
-                                  ? Icon(arrows[k], size: 36)
-                                  : Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (editing || starred || power)
-                                          Icon(
-                                            editing || starred
-                                                ? starred
-                                                      ? Icons.star
-                                                      : Icons.star_outline
-                                                : Icons.power_settings_new,
-                                            size: 18,
-                                          ),
-                                        Flexible(
-                                          child: Text(
-                                            k,
-                                            textAlign: TextAlign.center,
-                                            maxLines: 3,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: large ? 14 : 15,
+                                onPressed: () => press(k),
+                                child: pad && arrows.containsKey(k)
+                                    ? Icon(arrows[k], size: 36)
+                                    : Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (editing || starred || power)
+                                            Icon(
+                                              editing || starred
+                                                  ? starred
+                                                        ? Icons.star
+                                                        : Icons.star_outline
+                                                  : Icons.power_settings_new,
+                                              size: 18,
+                                            ),
+                                          Flexible(
+                                            child: Text(
+                                              d.aliases[k] ?? k,
+                                              textAlign: TextAlign.center,
+                                              maxLines: 3,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: large ? 14 : 15,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                        ],
+                                      ),
+                              ),
                             ),
                           );
                         },

@@ -1,0 +1,5 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/remote_name" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/widget_surface"
+    android:textColor="#F3EFE5" android:drawableStart="@drawable/widget_logo"
+    android:maxLines="1" android:ellipsize="end" android:textSize="16sp" android:textStyle="bold"/>

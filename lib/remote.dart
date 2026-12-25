@@ -44,17 +44,19 @@ class _RemoteState extends State<Remote> {
     IconData icon, {
     double size = 58,
     bool primary = false,
-  }) => SizedBox.square(
-    dimension: size,
-    child: IconButton.filled(
-      tooltip: label == 'Back' ? 'TV back' : label,
-      style: IconButton.styleFrom(
-        backgroundColor: primary ? context.accent : context.surface,
-        foregroundColor: primary ? (context.night ? ink : ivory) : context.fg,
-        side: BorderSide(color: context.edge),
+  }) => Tactile(
+    child: SizedBox.square(
+      dimension: size,
+      child: IconButton.filled(
+        tooltip: label == 'Back' ? 'TV back' : label,
+        style: IconButton.styleFrom(
+          backgroundColor: primary ? context.accent : context.surface,
+          foregroundColor: primary ? (context.night ? ink : ivory) : context.fg,
+          side: BorderSide(color: context.edge),
+        ),
+        onPressed: () => fire(label),
+        icon: Icon(icon, size: 26),
       ),
-      onPressed: () => fire(label),
-      icon: Icon(icon, size: 26),
     ),
   );
   Widget rocker(String name) => Container(
@@ -104,8 +106,11 @@ class _RemoteState extends State<Remote> {
             alignment: Alignment.center,
             children: [
               Positioned.fill(
-                child: CustomPaint(
-                  painter: Dial(context.night, ac ? (degrees - 16) / 14 : null),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: (degrees - 16) / 14),
+                  duration: motion(context, 230),
+                  builder: (c, t, w) =>
+                      CustomPaint(painter: Dial(context.night, ac ? t : null)),
                 ),
               ),
               if (ac) ...[
@@ -118,13 +123,17 @@ class _RemoteState extends State<Remote> {
                       size: 30,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '$degrees°',
-                      style: TextStyle(
-                        fontSize: size * .265,
-                        height: 1.05,
-                        letterSpacing: -4,
-                        fontWeight: FontWeight.w300,
+                    AnimatedSwitcher(
+                      duration: motion(context, 180),
+                      child: Text(
+                        '$degrees°',
+                        key: ValueKey(degrees),
+                        style: TextStyle(
+                          fontSize: size * .265,
+                          height: 1.05,
+                          letterSpacing: -4,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     Text(
@@ -160,17 +169,19 @@ class _RemoteState extends State<Remote> {
                   ),
                 SizedBox.square(
                   dimension: size * .35,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      shape: const CircleBorder(),
-                    ),
-                    onPressed: () => fire('OK'),
-                    child: const Text(
-                      'OK',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                  child: Tactile(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        shape: const CircleBorder(),
+                      ),
+                      onPressed: () => fire('OK'),
+                      child: const Text(
+                        'OK',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
