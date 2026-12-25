@@ -177,7 +177,7 @@ class Boot extends StatefulWidget {
 class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
   late final anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1350),
+    duration: const Duration(milliseconds: 1200),
   );
   bool ready = false, failed = false, started = false;
   @override
@@ -192,20 +192,10 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
         if (!widget.data.preview) {
           await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
         }
-        bool nativeAssembly = false;
-        if (!widget.data.preview && Platform.isAndroid) {
-          try {
-            nativeAssembly = await Library.launch.invokeMethod<bool>('animatedSplash') ?? false;
-          } on PlatformException {
-            // Older hosts use the complete Flutter sequence.
-          } on MissingPluginException {
-            // No native animation.
-          }
-        }
         if (mounted && !MediaQuery.disableAnimationsOf(context)) {
-          // Android 12 and later already assembled the four directions while
-          // the engine started. Continue with the center pulse and wordmark.
-          anim.forward(from: nativeAssembly ? .37 : 0);
+          // Some Android launchers display only a static system icon.
+          // Always run the complete assembly on the first visible surface.
+          anim.forward();
         }
       });
     }
