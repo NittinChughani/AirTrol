@@ -13,6 +13,15 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var quick: MethodChannel? = null
     private var ready = false
+    private var pad: PointerHost? = null
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 28) pad?.close()
+        super.onDestroy()
+    }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (Build.VERSION.SDK_INT >= 28 && requestCode == 461) pad?.permission()
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -23,6 +32,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         val manager = getSystemService(CONSUMER_IR_SERVICE) as? ConsumerIrManager
         val messenger = engine.dartExecutor.binaryMessenger
+        if (Build.VERSION.SDK_INT >= 28) pad = PointerHost(this, messenger)
         quick = MethodChannel(messenger, "airtrol/quick")
         quick?.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -70,7 +80,7 @@ class MainActivity : FlutterActivity() {
                         val pulses = (if (call.method == "send") call.arguments else args?.get("times")) as? List<*>
                         val times = pulses?.mapNotNull { it as? Int }
                         if (!available || !supported || times == null || times.size != pulses.size ||
-                            times.size !in 7..2047 || times.any { it !in 1..150000 } || times.sum() >= 1500000) {
+                            times.size !in 3..2047 || times.any { it !in 1..150000 } || times.sum() >= 1500000) {
                             result.error("IR", "Unsupported transmitter or pattern", null)
                         } else {
                             manager!!.transmit(hz, times.toIntArray())

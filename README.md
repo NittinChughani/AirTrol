@@ -12,15 +12,24 @@ AirTrol is a Flutter remote for Android and iOS. This development build stores r
 
 ## Find your remote
 
-[Browse all 658 profiles by brand](docs/models.md) · 267 brands · 21 categories
+[Browse 2,013 infrared profiles](docs/models.md) · 736 brand labels · 12 setup categories including Computer
 
-Choose a category, search for a brand, then find the model or the number printed on the remote. Try one command and confirm the response before saving. With an imported profile, use **Edit keys** to pin controls. Use the search field to narrow long lists, such as AC commands by mode, fan and temperature.
+Choose a category, then search for the brand or provider. Tap a suggested button, check the appliance and confirm the response. AirTrol tries another configuration when you tap **No, try another**. When a second test is available, confirm it before saving. You can also select **Choose a model manually**. Testing sends a real command, including taking a photo for a shutter test. Only use equipment you have permission to control.
 
-The offline catalogue adds 653 infrared profiles, including 432 for air conditioners. Android checks the emitter and carrier frequency before sending. iPhones and Android phones without IR can browse the library and use compatible BRAVIA TVs over local Wi-Fi. Android looks for BRAVIA IRCC services after you select Sony TV setup. Always check the address against the TV before entering a key. Manual address entry is available on both platforms.
+Direct IR requires a compatible Android emitter. On iPhone or phones without an emitter, use a compatible Broadlink hub through Home Assistant for imported profiles with supported signals. No manufacturer code is required for direct infrared. For network controls, use the device’s own pairing or authorization. Android looks for BRAVIA IRCC services after choosing TV and Sony. Check the TV address before entering a key.
+
+The Add device screen focuses on TV, air conditioner, fan, projector, smart box, set-top box, satellite receiver, A/V receiver, DVD player, camera, computer and smart lighting. Satellite receiver covers Chinese and other satellite boxes by brand, without assuming all boxes made in one country use the same protocol. Previously saved devices in retired categories still work with their original codes.
+
+## Gesture and network controls
+
+- A remote with four direction keys has a **Swipe pad**. Swipe to send a direction and tap to select where supported.
+- **Bluetooth trackpad** is for Android 9 and later phones with Bluetooth HID Device support. Pair the phone in Bluetooth settings with a computer or another device that accepts Bluetooth mice. Approve the pairing on both devices, then select the paired host in AirTrol. The pad supports pointer movement, tapping, two-finger scroll, mouse buttons, US keyboard text and slide controls. Closing the pad ends the input session. The Bluetooth address stays on this phone.
+- On either phone platform, Computer supports media controls for a PC already set up as a Home Assistant media player. iOS currently has no Bluetooth mouse output. AirTrol does not stream the desktop or install a background agent.
+- Use an HTTPS Home Assistant server you trust. **Find on my server** lists matching entities after authentication. Use a paired Android TV Remote entity for smart TV navigation, or a supported ONVIF camera for relative pan, tilt and zoom. The camera preview requests a fresh frame approximately once per second for up to a minute while open. The app closes the preview when backgrounded. Support depends on the camera, server and integration.
 
 A profile can refer to a family of appliances or to an original remote. The counts indicate available code sets. Physical compatibility varies by model, region and phone hardware.
 
-### Five original remotes
+### Original built-in remotes
 
 | Profile | Connection | Controls |
 | --- | --- | --- |
@@ -30,7 +39,7 @@ A profile can refer to a family of appliances or to an original remote. The coun
 | Atomberg fan, 00 F3 | Android 38 kHz emitter | Five speeds, boost, light, sleep, timer and power |
 | BenQ W1070 | Android 38 kHz emitter | Menu, direction, input, aspect and power |
 
-These profiles need validation on real appliances. Each setup sends one command at your request and asks you to confirm the response. An IR transmission cannot confirm appliance state. AC values describe the next command. The power icon on the AC screen sends Off.
+These profiles need validation on real appliances. Each test sends one command at your request. An IR transmission cannot confirm appliance state. AC values describe the next command. The power icon on the AC screen sends Off.
 
 ## Getting started
 
@@ -62,7 +71,11 @@ The first launch animation runs for 1.5 seconds and respects system reduced moti
 
 [SmartIR](https://github.com/smartHomeHub/SmartIR/tree/3dca407e3c475b57c02c08b97ae521a4ef0bbf43) ([MIT](assets/SmartIR-LICENSE)) and selected [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB/tree/677dcea60a8bcfb4071062bbb6bf518768505628) contributions ([CC0](assets/Flipper-IRDB-LICENSE)) supply the additional signals. The importer excludes paths and duplicate file contents from the [earlier snapshot](https://github.com/Lucaslhm/Flipper-IRDB/tree/2319685f2cbf0cd3f809609622cade14d24fb819), as well as third-party converted collections.
 
-To rebuild the assets, run [the catalogue builder](tool/catalog.py) with those three extracted directories in order. It writes an index, individually compressed command sets and the model list. The test suite decodes every indexed signal and checks the timing bounds without sending IR.
+The independent [OpenInfrared pack](assets/openir) contains [OpenInfrared database](https://github.com/openinfrared/database/tree/31929ce275a9addc79d13ef3ca559974ff89e4ec) sources under [GPL v2](assets/openir/LICENSE.txt). AirTrol includes the original JSON mappings inside each gzip member alongside a filtered display-key map. The data have been selected, indexed, relabeled and compressed for this release. The source extractor is in [expand.py](tool/expand.py). Use its `--export DIRECTORY` option to recover the input JSON, or pass the extracted upstream directory to regenerate the pack.
+
+The camera supplement uses a post-cutoff Hayear capture, [Sony camera protocol measurements](https://gist.github.com/fastriker/ff15703ee156ebfac8db45e356fd9c22) and [Pentax timing information](https://www.edn.com/ir-interval-timer-for-pentax-dslr-camera/). Rebuild with [cameras.py](tool/cameras.py) and the Flipper snapshot, then use [models.py](tool/models.py) after all packs to regenerate this release’s model list.
+
+To rebuild the original assets, run [the catalogue builder](tool/catalog.py) with those three extracted directories in order. It writes an index, individually compressed command sets and the model list. The test suite decodes every indexed signal and checks the timing bounds without sending IR.
 
 ## Protocol notes
 

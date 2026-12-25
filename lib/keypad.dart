@@ -118,6 +118,13 @@ class _KeypadState extends State<Keypad> {
     appBar: AppBar(
       title: Text(d.name),
       actions: [
+        if (!editing)
+          FutureBuilder<List<String>>(
+            future: loaded,
+            builder: (c, s) => s.hasData && hasPad(s.data!)
+                ? padButton(c, d, s.data!, widget.control)
+                : const SizedBox.shrink(),
+          ),
         TextButton(
           onPressed: busy
               ? null

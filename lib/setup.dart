@@ -76,7 +76,16 @@ class _SetupState extends State<Setup> {
       name.text.trim(),
       room.text.trim(),
       address: p == Profile.catalog && !bridge ? '' : address.text.trim(),
-      entity: bridge || [Profile.light, Profile.media, Profile.hub].contains(p)
+      entity:
+          bridge ||
+              [
+                Profile.light,
+                Profile.media,
+                Profile.hub,
+                Profile.androidTv,
+                Profile.ptz,
+                Profile.pc,
+              ].contains(p)
           ? entity.text.trim()
           : '',
       group: group.text.trim(),
@@ -110,7 +119,9 @@ class _SetupState extends State<Setup> {
         await widget.control.send(device, switch (p) {
           Profile.catalog => command!,
           Profile.hub => learned.text.trim(),
-          Profile.media => 'Volume up',
+          Profile.media || Profile.pc => 'Volume up',
+          Profile.androidTv => 'Home',
+          Profile.ptz => 'Right',
           Profile.wled || Profile.light => 'On',
           Profile.fan => 'Light',
           Profile.projector => 'Menu',
@@ -172,6 +183,11 @@ class _SetupState extends State<Setup> {
         Browser(
           ir,
           select,
+          widget.data,
+          widget.control,
+          (d) {
+            if (mounted) Navigator.pop(context, d);
+          },
           c == null
               ? null
               : waiting
@@ -256,19 +272,47 @@ class _SetupState extends State<Setup> {
           ),
         if (p == Profile.wled)
           connectionField(address, 'WLED local IPv4 address'),
-        if ([Profile.light, Profile.media, Profile.hub].contains(p) ||
+        if ([
+              Profile.light,
+              Profile.media,
+              Profile.hub,
+              Profile.androidTv,
+              Profile.ptz,
+              Profile.pc,
+            ].contains(p) ||
             bridge) ...[
+          if (p == Profile.ptz)
+            const Text(
+              'Use a camera you own that supports relative movement through the ONVIF integration. The test moves it slightly to the right.',
+            ),
+          if (p == Profile.pc)
+            const Text(
+              'Requires a computer exposed as a media player in Home Assistant. Media controls only.',
+            ),
+          if (p == Profile.androidTv)
+            const Text('Choose an already paired Android TV Remote entity.'),
           const Text(
             'Use your own trusted Home Assistant server over HTTPS. The token stays on this phone.',
           ),
           gap,
           connectionField(address, 'Server URL'),
           connectionField(secret, 'Long-lived access token', hide: true),
+          EntityPicker(
+            p,
+            address,
+            secret,
+            entity,
+            () => setState(() => verified = false),
+          ),
           connectionField(
             entity,
             p == Profile.light
                 ? 'light.lounge'
-                : p == Profile.media
+                : p == Profile.ptz
+                ? 'camera.patio'
+                : p == Profile.androidTv
+                ? 'remote.lounge'
+                : p == Profile.media || p == Profile.pc
                 ? 'media_player.tv'
                 : 'remote.broadlink',
           ),
@@ -341,6 +385,10 @@ class _SetupState extends State<Setup> {
               ? 'Save remote'
               : p == Profile.catalog
               ? 'Test ${command ?? 'command'}'
+              : p == Profile.ptz
+              ? 'Test pan right'
+              : p == Profile.androidTv
+              ? 'Test Home'
               : p == Profile.hub
               ? 'Test learned key'
               : p == Profile.light || p == Profile.wled
@@ -490,4 +538,63 @@ class _SignInState extends State<SignIn> {
       ),
     ],
   ]);
+}
+
+class EntityPicker extends StatefulWidget {
+  const EntityPicker(
+    this.profile,
+    this.server,
+    this.token,
+    this.entity,
+    this.changed, {
+    super.key,
+  });
+  final Profile profile;
+  final TextEditingController server, token, entity;
+  final VoidCallback changed;
+  @override
+  State<EntityPicker> createState() => _EntityPickerState();
+}
+
+class _EntityPickerState extends State<EntityPicker> {
+  bool loading = false;
+  Future<void> find() async {
+    setState(() => loading = true);
+    final endpoint = widget.server.text.trim(), key = widget.token.text.trim();
+    await guard(context, () async {
+      final items = await nearbyEntities(widget.profile, endpoint, key);
+      if (!mounted ||
+          endpoint != widget.server.text.trim() ||
+          key != widget.token.text.trim()) {
+        return;
+      }
+      final options = {
+        for (final e in items.entries) '${e.value} · ${e.key}': e.key,
+      };
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: .8,
+          child: CommandPicker(options.keys.toList(), title: 'Your devices'),
+        ),
+      );
+      if (mounted && picked != null) {
+        widget.entity.text = options[picked]!;
+        widget.changed();
+      }
+    });
+    if (mounted) setState(() => loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 15),
+    child: OutlinedButton.icon(
+      onPressed: loading ? null : find,
+      icon: const Icon(Icons.wifi_find),
+      label: Text(loading ? 'Finding devices…' : 'Find on my server'),
+    ),
+  );
 }

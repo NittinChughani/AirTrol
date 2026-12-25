@@ -1,6 +1,11 @@
 part of 'main.dart';
 
 IconData deviceIcon(String kind) => switch (kind) {
+  'Computer' => Icons.computer,
+  'Camera' => Icons.photo_camera_outlined,
+  'Streaming box' => Icons.cast_connected,
+  'Set-top box' => Icons.settings_input_hdmi,
+  'Satellite receiver' => Icons.satellite_alt,
   'Media player' => Icons.play_circle_outline,
   'IR hub' => Icons.router_outlined,
   'TV' => Icons.tv_rounded,
@@ -30,17 +35,38 @@ class Choice {
       entry == null ? detail : 'Infrared · ${entry!.count} commands';
 }
 
+const categories = <String, String>{
+  'TV': 'TV',
+  'Air conditioner': 'Air conditioner',
+  'Fan': 'Fan',
+  'Projector': 'Projector',
+  'Streaming box': 'Smart box',
+  'Set-top box': 'Set-top box',
+  'Satellite receiver': 'Satellite receiver',
+  'Receiver': 'A/V receiver',
+  'DVD player': 'DVD player',
+  'Camera': 'Camera',
+  'Computer': 'Computer / PC',
+  'Lighting': 'Smart lighting',
+};
+String categoryTitle(String k) => categories[k] ?? k;
 final choices = [
   const Choice(Profile.sony, 'Sony', 'Wi-Fi · Pre-shared key'),
   const Choice(Profile.wled, 'WLED', 'Local Wi-Fi'),
   const Choice(Profile.light, 'Home Assistant', 'Light entity'),
-  const Choice(Profile.media, 'Home Assistant', 'Media player entity'),
-  const Choice(Profile.hub, 'Broadlink', 'Learn IR keys via Home Assistant'),
+  const Choice(
+    Profile.androidTv,
+    'Android TV',
+    'Home Assistant · paired remote',
+  ),
+  const Choice(Profile.ptz, 'ONVIF', 'Home Assistant · pan, tilt and zoom'),
+  const Choice(Profile.pc, 'Home Assistant', 'Media player entity'),
   const Choice(Profile.lg, 'LG', 'Infrared · NEC 04 FB'),
   const Choice(Profile.ac, 'LG', 'Infrared · 28-bit cooling'),
   const Choice(Profile.fan, 'Atomberg', 'Infrared · 00 F3'),
   const Choice(Profile.projector, 'BenQ', 'Infrared · W1070'),
-  for (final e in CodeSet.all.values) Choice(Profile.catalog, e.brand, '', e),
+  for (final e in CodeSet.all.values)
+    if (categories.containsKey(e.kind)) Choice(Profile.catalog, e.brand, '', e),
 ];
 String normalized(String s) =>
     s.toLowerCase().replaceAll(RegExp(r'[\s.\-_/]+'), '');
@@ -53,8 +79,19 @@ bool matches(String s, String query) {
 }
 
 class Browser extends StatefulWidget {
-  const Browser(this.ir, this.choose, this.closeForm, {super.key});
+  const Browser(
+    this.ir,
+    this.choose,
+    this.library,
+    this.control,
+    this.finish,
+    this.closeForm, {
+    super.key,
+  });
   final bool ir;
+  final Library library;
+  final Control control;
+  final ValueChanged<Appliance> finish;
   final VoidCallback? closeForm;
   final void Function(Choice, String) choose;
   @override
@@ -66,7 +103,7 @@ class _BrowserState extends State<Browser> {
   final search = TextEditingController();
   final scroll = ScrollController();
   List<String> found = [];
-  bool scanning = false;
+  bool scanning = false, manual = false;
   bool get top => kind == null;
   @override
   void initState() {
@@ -112,6 +149,11 @@ class _BrowserState extends State<Browser> {
   }
 
   void back() {
+    if (manual) {
+      search.clear();
+      setState(() => manual = false);
+      return;
+    }
     if (top) {
       Navigator.pop(context);
       return;
@@ -129,18 +171,54 @@ class _BrowserState extends State<Browser> {
         .toList();
     final brands = filtered.map((c) => c.brand).toSet().toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    final kinds = {
-      'TV',
-      'Air conditioner',
-      'Fan',
-      'Lighting',
-      'IR hub',
-      'Media player',
-      'Projector',
-      'Soundbar',
-      'Speaker',
-      ...choices.map((c) => c.kind),
-    }.toList();
+    final kinds = categories.keys;
+    if (brand != null && !manual) {
+      final irChoices = filtered
+          .where(
+            (v) =>
+                v.profile.link == 'Infrared' && (widget.ir || v.entry != null),
+          )
+          .toList();
+      return PopScope<Appliance>(
+        canPop: false,
+        onPopInvokedWithResult: (ok, r) {
+          if (!ok) (widget.closeForm ?? back)();
+        },
+        child: MatchView(
+          key: ValueKey((kind, brand)),
+          brand: brand!,
+          kind: kind!,
+          items: irChoices,
+          ir: widget.ir,
+          control: widget.control,
+          library: widget.library,
+          onBack: back,
+          manual: () => setState(() => manual = true),
+          finish: widget.finish,
+          alternatives: [
+            for (final c in filtered.where((e) => e.profile.link != 'Infrared'))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.wifi),
+                title: Text(c.title),
+                subtitle: Text(c.detail),
+                onTap: () => widget.choose(c, ''),
+              ),
+            if (brand == 'Sony' && kind == 'TV' && Platform.isAndroid) ...[
+              ListTile(
+                title: Text(scanning ? 'Searching…' : 'Find nearby BRAVIA TVs'),
+                onTap: scan,
+              ),
+              for (final ip in found)
+                ListTile(
+                  title: Text(ip),
+                  onTap: () => widget.choose(choices.first, ip),
+                ),
+            ],
+          ],
+        ),
+      );
+    }
     final rows = <Widget>[];
     Widget row(
       String title,
@@ -171,9 +249,74 @@ class _BrowserState extends State<Browser> {
       rows.addAll([
         gap,
         for (final k in kinds)
-          row(k, brandCount(k), deviceIcon(k), () => change(k, null)),
+          row(
+            categoryTitle(k),
+            k == 'Computer'
+                ? (Platform.isAndroid
+                      ? 'Trackpad or media controls'
+                      : 'Media controls via Home Assistant')
+                : k == 'Satellite receiver'
+                ? 'Chinese and other satellite boxes'
+                : brandCount(k),
+            deviceIcon(k),
+            () => change(k, null),
+          ),
       ]);
     } else if (!top && brand == null) {
+      if (q.isEmpty) {
+        if ([
+              'Computer',
+              'TV',
+              'Streaming box',
+              'Set-top box',
+              'Projector',
+              'Satellite receiver',
+            ].contains(kind) &&
+            Platform.isAndroid) {
+          rows.add(
+            row(
+              'Bluetooth trackpad',
+              'For paired devices with mouse support',
+              Icons.touch_app,
+              () async {
+                final result = await Navigator.push<Appliance>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => BluetoothPad(widget.library),
+                  ),
+                );
+                if (result != null && mounted) widget.finish(result);
+              },
+            ),
+          );
+        }
+        if (kind == 'TV') {
+          rows.add(
+            row(
+              'Android TV',
+              'Paired via Home Assistant',
+              Icons.wifi,
+              () => widget.choose(
+                choices.firstWhere((e) => e.profile == Profile.androidTv),
+                '',
+              ),
+            ),
+          );
+        }
+        if (kind != 'Computer') {
+          rows.add(
+            row(
+              'Learn from a remote',
+              'Broadlink via Home Assistant',
+              Icons.settings_remote,
+              () => widget.choose(
+                const Choice(Profile.hub, 'Broadlink', 'Learn IR keys'),
+                '',
+              ),
+            ),
+          );
+        }
+      }
       String initial = '';
       for (final b in brands.where((b) => matches(b, q))) {
         final letter = b[0].toUpperCase();
@@ -275,7 +418,7 @@ class _BrowserState extends State<Browser> {
               top
                   ? 'Add device'
                   : brand == null
-                  ? kind!
+                  ? categoryTitle(kind!)
                   : '$kind · Models',
             ),
           ),
@@ -302,7 +445,7 @@ class _BrowserState extends State<Browser> {
                             Text(
                               brand == null
                                   ? top
-                                        ? '658 profiles · Wi-Fi and infrared'
+                                        ? 'Choose a device to get started.'
                                         : '${brands.length} brands · ${filtered.length} profiles'
                                   : 'Match the model on your device or remote.',
                               style: TextStyle(
@@ -318,7 +461,9 @@ class _BrowserState extends State<Browser> {
                                 decoration: InputDecoration(
                                   prefixIcon: const Icon(Icons.search),
                                   hintText: brand == null
-                                      ? 'Search brands'
+                                      ? kind == 'Set-top box'
+                                            ? 'Search provider or brand'
+                                            : 'Search brands'
                                       : 'Model number',
                                   suffixIcon: q.isEmpty
                                       ? null
