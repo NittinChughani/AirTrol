@@ -41,7 +41,7 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            target: apk --debug
+            target: apk --release
           - os: macos-latest
             target: ios --debug --no-codesign
     runs-on: ${{ matrix.os }}
@@ -59,14 +59,14 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter build ${{ matrix.target }} --no-pub
-      - name: Save Android test APK
+      - name: Save release candidate
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: AirTrol-Android-Debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: Android release candidate
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
   publish:
     name: Mobile screenshot gallery
     if: github.ref == 'refs/heads/main'
@@ -82,3 +82,111 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: gallery
+  release:
+    name: Sign and verify Android
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'NittinChughani/AirTrol'
+    needs: [test, native]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: airtrol-release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            pubspec.yaml
+          sparse-checkout-cone-mode: false
+      - name: Check the release version
+        id: version
+        run: |
+          if grep -Fxq 'version: 0.4.0+4' pubspec.yaml && ! gh release view v0.4.0 >/dev/null 2>&1; then
+            echo 'publish=yes' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.publish == 'yes'
+        with:
+          name: Android release candidate
+          path: candidate
+      - name: Create the first distribution signature
+        if: steps.version.outputs.publish == 'yes'
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          umask 077
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          signing=$(mktemp -d)
+          trap 'rm -rf "$signing"' EXIT
+          openssl rand -hex 32 > "$signing/password.txt"
+          keytool -genkeypair -alias airtrol -keyalg RSA -keysize 3072 -validity 12000 \
+            -storetype PKCS12 -keystore "$signing/airtrol.p12" -storepass:file "$signing/password.txt" \
+            -dname 'CN=AirTrol Android, O=AirTrol'
+          tar -C "$signing" -cf - airtrol.p12 password.txt | openssl cms -encrypt -binary \
+            -aes-256-cbc -outform DER -out signing-backup.cms .github/android-backup.crt
+          apk=AirTrol-0.4.0.apk
+          "$tools" sign --ks "$signing/airtrol.p12" --ks-pass "file:$signing/password.txt" \
+            --ks-key-alias airtrol --out "$apk" candidate/app-release.apk
+          "$tools" verify --verbose --print-certs "$apk"
+          "$(dirname "$tools")/zipalign" -c 4 "$apk"
+          "$(dirname "$tools")/aapt" dump badging "$apk" > badging.txt
+          grep -F "package: name='com.nittinchughani.airtrol' versionCode='4' versionName='0.4.0'" badging.txt
+          grep '^native-code:' badging.txt
+          ! grep -q 'application-debuggable' badging.txt || exit 1
+          sha256sum "$apk" | tee "$apk.sha256"
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.publish == 'yes'
+        with:
+          name: Encrypted signing backup
+          path: signing-backup.cms
+          retention-days: 90
+          if-no-files-found: error
+      - name: Publish the verified APK and compare downloaded bytes
+        if: steps.version.outputs.publish == 'yes'
+        run: |
+          set -euo pipefail
+          gh release create v0.4.0 AirTrol-0.4.0.apk AirTrol-0.4.0.apk.sha256 \
+            --target "$GITHUB_SHA" --title 'AirTrol 0.4.0' --notes-file .github/release-notes.md
+          gh release download v0.4.0 --dir downloaded
+          (cd downloaded && sha256sum -c AirTrol-0.4.0.apk.sha256)
+          cmp AirTrol-0.4.0.apk downloaded/AirTrol-0.4.0.apk
+          gh release view v0.4.0 --json url,assets,isDraft,isPrerelease
+  smoke:
+    name: Android cold launch
+    if: github.event_name == 'pull_request'
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android release candidate
+          path: candidate
+      - name: Prepare emulator and sign a disposable test copy
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          keytool -genkeypair -keystore /tmp/test.p12 -storepass android -alias test -keyalg RSA -dname CN=Test
+          "$tools" sign --ks /tmp/test.p12 --ks-pass pass:android --out /tmp/smoke.apk candidate/app-release.apk
+          "$tools" verify --verbose /tmp/smoke.apk
+          "$(dirname "$tools")/aapt" dump badging /tmp/smoke.apk | grep -E '^(package:|native-code:|application-debuggable)'
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: false
+          script: bash tool/android-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android launch
+          path: /tmp/launch.mp4
+          retention-days: 5

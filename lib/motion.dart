@@ -185,10 +185,14 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     if (!started) {
       started = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        if (!MediaQuery.disableAnimationsOf(context)) anim.forward();
-        load();
+        unawaited(load());
+        // Keep time spent bringing up the native surface out of the animation.
+        if (!widget.data.preview) {
+          await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+        }
+        if (mounted && !MediaQuery.disableAnimationsOf(context)) anim.forward();
       });
     }
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -199,7 +203,7 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
 
   Future<void> load() async {
     try {
-      await Future.wait([CodeSet.load(), widget.data.load()]);
+      await Future.wait([CodeSet.load(background: !widget.data.preview), widget.data.load()]);
       if (mounted) {
         widget.onReady();
         setState(() => ready = true);
