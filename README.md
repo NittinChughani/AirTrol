@@ -10,6 +10,12 @@ AirTrol is a Flutter remote for Android and iOS. This development build stores r
 
 [Browse the mobile screens](https://nittinchughani.github.io/AirTrol/)
 
+[Download the Android release](https://github.com/NittinChughani/AirTrol/releases/latest)
+
+### Moving from a test build
+
+The debug app and signed APK have different certificates. Back up your devices from **Profile → Sync and sharing** before removing a test installation. Uninstalling clears local storage. Pairing keys, hardware addresses and connection secrets are excluded from backups.
+
 ## Find your remote
 
 [Browse 2,013 infrared profiles](docs/models.md) · 736 brand labels · 12 setup categories including Computer
@@ -50,7 +56,12 @@ These profiles need validation on real appliances. Each test sends one command a
 
 Guests can add two devices. A free Neon Auth account allows additional devices. Signing out preserves saved remotes on this phone. The limit is enforced locally. Profile provides optional manual backup and restore. Passwords go to Neon Auth over HTTPS. Session cookies and local profiles use platform secure storage. Never commit signing keys, database credentials, TV keys or session cookies.
 
+Use **Continue with Google** in the system browser, then return to the app. Email and password users must verify their email with the six-digit Neon code before AirTrol accepts a session. A pending registration alone does not unlock an account. If you registered before verification was required, sign in to receive a code. Check spam for messages from Neon Auth. The current sender and Google configuration use shared Neon services.
+
 ## Daily use
+
+- Home shows the last remote, favorites, recent remotes and up to three routines. Devices organizes the entire library by room. Local history and appearance stay on this phone.
+- Routines lets you create, edit, confirm, run and stop sequences. Switching tabs stops the remaining commands.
 
 - Pin a favorite to open it from the home screen widget. Long-press the app icon for up to four favorite remotes, subject to launcher limits. Opening a shortcut never sends a command.
 - Customize the key order, labels and two- or three-column layout from the device menu. Create a routine with up to 20 actions and pauses of 0–10 seconds. Keep the app open while it runs. Stopping cancels remaining commands.
@@ -63,7 +74,7 @@ Guests can add two devices. A free Neon Auth account allows additional devices. 
 
 Mobile checks run Flutter analysis, control tests, a simulated setup flow, Android debug compilation and an unsigned iOS compilation. The Mobile screens artifact contains screenshots rendered by Flutter widget tests with sample devices. After a change reaches main the gallery uses the same screenshots. Select GitHub Actions in the repository Pages settings to enable publication. No Flutter web target or browser remote is included.
 
-Before distributing a build, verify account signup and recovery, provide account deletion, configure release signing and test physical remotes, local networking and secure storage on each platform. BRAVIA discovery on iOS still requires manual entry.
+Before a store launch, verify account signup and recovery, provide account deletion and test physical remotes, local networking and secure storage on each platform. BRAVIA discovery on iOS still requires manual entry.
 
 The first launch animation runs for 1.5 seconds and respects system reduced motion. The gallery includes [a recording from the Flutter tests](https://nittinchughani.github.io/AirTrol/launch.png). Exo 2 is bundled under the [SIL Open Font License](assets/Exo2-OFL.txt).
 

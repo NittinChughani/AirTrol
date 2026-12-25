@@ -144,7 +144,12 @@ void main() {
     );
     await t.pump();
     expect(find.byType(Launch), findsOneWidget);
-    await t.pump(const Duration(milliseconds: 1501));
+    await t.pump(const Duration(milliseconds: 220));
+    final early = t.widget<Launch>(find.byType(Launch)).progress;
+    expect(early, inExclusiveRange(0.0, .4));
+    await t.pump(const Duration(milliseconds: 620));
+    expect(t.widget<Launch>(find.byType(Launch)).progress, greaterThan(early));
+    await t.pump(const Duration(milliseconds: 661));
     expect(find.byType(Launch), findsNothing);
     expect(find.text('Ready'), findsOneWidget);
   });

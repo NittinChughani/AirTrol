@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/services.dart';
 
 class CodeSet {
@@ -16,24 +17,21 @@ class CodeSet {
   final int chunk, offset, length, count;
   String get label => '$brand $model';
   static final all = <String, CodeSet>{};
-  static Future<void> load() async {
+  static (List,List) _decode(String local,ByteData pack,String camera) {
+    final rows = jsonDecode(local) as List;
+    rows.addAll(jsonDecode(utf8.decode(gzip.decode(
+      pack.buffer.asUint8List(pack.offsetInBytes, pack.lengthInBytes),
+    ))) as List);
+    return (rows,jsonDecode(camera) as List);
+  }
+  static Future<void> load({bool background=false}) async {
     if (all.isNotEmpty) return;
-    final rows =
-        jsonDecode(await rootBundle.loadString('assets/remotes/index.json'))
-            as List;
+    final local = await rootBundle.loadString('assets/remotes/index.json');
     final pack = await rootBundle.load('assets/openir/index.gz');
-    rows.addAll(
-      jsonDecode(
-            utf8.decode(
-              gzip.decode(
-                pack.buffer.asUint8List(pack.offsetInBytes, pack.lengthInBytes),
-              ),
-            ),
-          )
-          as List,
-    );
-    final cameras =
-        jsonDecode(await rootBundle.loadString('assets/cameras.json')) as List;
+    final camera = await rootBundle.loadString('assets/cameras.json');
+    final (rows,cameras)=background
+      ? await Isolate.run(() => _decode(local,pack,camera))
+      : _decode(local,pack,camera);
     for (final c in cameras) {
       _cameras[c[0]] = Map<String, String>.from(c.last);
       rows.add([c[0], 'Camera', c[1], c[2], -1, 0, 0, c.last.length]);

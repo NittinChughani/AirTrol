@@ -1,0 +1,13 @@
+name: Account checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check native return and Google authorization
+        run: node --test backend/google/check.mjs

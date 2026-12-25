@@ -11,6 +11,22 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var signIn: MethodChannel.Result? = null
+    private fun finishLogin(value: String?) {
+        val current = signIn
+        signIn = null
+        current?.success(value)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Returning via Back instead of a redirect cancels the request.
+        val outstanding = signIn ?: return
+        window.decorView.postDelayed({
+            if (signIn === outstanding) finishLogin(null)
+        }, 400)
+    }
+
     private var quick: MethodChannel? = null
     private var ready = false
     private var pad: PointerHost? = null
@@ -24,6 +40,11 @@ class MainActivity : FlutterActivity() {
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val link = intent.data
+        if (link?.scheme == "com.nittinchughani.airtrol" && link.host == "auth") {
+            finishLogin(link.toString())
+            return
+        }
         setIntent(intent)
         if (ready) intent.getStringExtra("remote")?.let { quick?.invokeMethod("open", it) }
     }
@@ -33,9 +54,32 @@ class MainActivity : FlutterActivity() {
         val manager = getSystemService(CONSUMER_IR_SERVICE) as? ConsumerIrManager
         val messenger = engine.dartExecutor.binaryMessenger
         if (Build.VERSION.SDK_INT >= 28) pad = PointerHost(this, messenger)
+        MethodChannel(messenger, "airtrol/signin").setMethodCallHandler { call, result ->
+            val url = (call.arguments as? String)?.let { android.net.Uri.parse(it) }
+            if (call.method != "open" || url?.scheme != "https" ||
+                url.host != "ep-cool-block-bi7jeond.neonauth.c-5.ap-southeast-1.aws.neon.tech") {
+                result.error("origin", "Unexpected authorization URL", null)
+                return@setMethodCallHandler
+            }
+            finishLogin(null)
+            signIn = result
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (_: android.content.ActivityNotFoundException) {
+                finishLogin(null)
+            }
+        }
         quick = MethodChannel(messenger, "airtrol/quick")
         quick?.setMethodCallHandler { call, result ->
             when (call.method) {
+                "bluetoothSettings" -> {
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+                        result.success(null)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        result.error("bluetooth", "Open Bluetooth in Settings.", null)
+                    }
+                }
                 "initial" -> {
                     ready = true
                     result.success(intent.getStringExtra("remote"))
