@@ -53,10 +53,12 @@ void main() {
     await tester.tap(find.byTooltip('Add device'));
     await tester.pumpAndSettle();
     expect(find.textContaining('No infrared emitter'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'BN5901330C');
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('TV'));
     await tester.pumpAndSettle();
-    expect(tester.widget<ListTile>(find.byType(ListTile)).enabled, isFalse);
-    await tester.tap(find.byTooltip('Clear search'));
+    await tester.enterText(find.byType(TextField), 'Sony');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Sony'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sony BRAVIA'));
     await tester.pumpAndSettle();

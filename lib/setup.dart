@@ -13,6 +13,10 @@ class _SetupState extends State<Setup> {
   final room = TextEditingController(text: 'Living room');
   final address = TextEditingController();
   final secret = TextEditingController();
+  final entity = TextEditingController(),
+      group = TextEditingController(),
+      learned = TextEditingController();
+  bool bridge = false;
   Choice? choice;
   String? command;
   Future<Map<String, String>>? available;
@@ -20,6 +24,10 @@ class _SetupState extends State<Setup> {
     setState(() {
       FocusScope.of(context).unfocus();
       choice = c;
+      bridge = !ir && c.entry != null;
+      entity.clear();
+      group.clear();
+      learned.clear();
       address.text = ip;
       name.text = c.entry == null ? c.kind : '${c.brand} ${c.kind}';
       command = null;
@@ -55,21 +63,27 @@ class _SetupState extends State<Setup> {
 
   @override
   void dispose() {
-    for (final c in [name, room, address, secret]) {
+    for (final c in [name, room, address, secret, entity, group, learned]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> test() async {
+  Future<void> test({bool learn = false}) async {
     final p = choice!.profile;
     final device = Appliance(
       p,
       name.text.trim(),
       room.text.trim(),
-      address: address.text.trim(),
+      address: p == Profile.catalog && !bridge ? '' : address.text.trim(),
+      entity: bridge || [Profile.light, Profile.media, Profile.hub].contains(p)
+          ? entity.text.trim()
+          : '',
+      group: group.text.trim(),
+      learned: p == Profile.hub ? [learned.text.trim()] : [],
+
       codeId: choice!.entry?.id ?? "",
-      key: secret.text.trim(),
+      key: p == Profile.catalog && !bridge ? '' : secret.text.trim(),
     );
     setState(() {
       issue = null;
@@ -79,9 +93,25 @@ class _SetupState extends State<Setup> {
       if (device.name.isEmpty || device.room.isEmpty) {
         throw const Failure('Enter a name and room.');
       }
+      if (learn) {
+        verified = false;
+        await networkCommand(device, learned.text.trim(), learn: true);
+        if (mounted) {
+          context.say(
+            'Learning request sent. Check your hub, then test the key.',
+          );
+        }
+        return;
+      }
+      if (bridge && device.entity.isEmpty) {
+        throw const Failure('Enter your remote entity.');
+      }
       if (!verified) {
         await widget.control.send(device, switch (p) {
           Profile.catalog => command!,
+          Profile.hub => learned.text.trim(),
+          Profile.media => 'Volume up',
+          Profile.wled || Profile.light => 'On',
           Profile.fan => 'Light',
           Profile.projector => 'Menu',
           Profile.ac => 'Set',
@@ -95,7 +125,7 @@ class _SetupState extends State<Setup> {
                 title: Text(
                   p == Profile.catalog
                       ? 'Did the device respond to “$command”?'
-                      : p.kind != 'TV'
+                      : p.kind != 'TV' && p != Profile.media
                       ? 'Did the ${p.kind.toLowerCase()} respond?'
                       : 'Did the volume go up?',
                 ),
@@ -153,6 +183,22 @@ class _SetupState extends State<Setup> {
     );
   }
 
+  Widget connectionField(
+    TextEditingController controller,
+    String label, {
+    bool hide = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: TextField(
+      controller: controller,
+      enabled: !waiting,
+      obscureText: hide,
+      autocorrect: false,
+      enableSuggestions: false,
+      onChanged: (_) => setState(() => verified = false),
+      decoration: InputDecoration(labelText: label),
+    ),
+  );
   Widget form(Choice choice) {
     final p = choice.profile;
     return page(context, 'Add device', [
@@ -196,7 +242,50 @@ class _SetupState extends State<Setup> {
         ),
         gap,
       ] else ...[
-        const Text('Point the infrared emitter at the appliance.'),
+        if (p == Profile.catalog && ir)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Use a Broadlink hub'),
+            value: bridge,
+            onChanged: waiting
+                ? null
+                : (v) => setState(() {
+                    bridge = v;
+                    verified = false;
+                  }),
+          ),
+        if (p == Profile.wled)
+          connectionField(address, 'WLED local IPv4 address'),
+        if ([Profile.light, Profile.media, Profile.hub].contains(p) ||
+            bridge) ...[
+          const Text(
+            'Use your own trusted Home Assistant server over HTTPS. The token stays on this phone.',
+          ),
+          gap,
+          connectionField(address, 'Server URL'),
+          connectionField(secret, 'Long-lived access token', hide: true),
+          connectionField(
+            entity,
+            p == Profile.light
+                ? 'light.lounge'
+                : p == Profile.media
+                ? 'media_player.tv'
+                : 'remote.broadlink',
+          ),
+          if (p == Profile.hub) ...[
+            connectionField(group, 'Device group'),
+            connectionField(learned, 'Command name'),
+            const Text(
+              'To learn a new command, tap Learn and point the original remote at the hub. Press the key when prompted.',
+            ),
+            OutlinedButton(
+              onPressed: waiting ? null : () => test(learn: true),
+              child: const Text('Learn infrared key'),
+            ),
+            gap,
+          ],
+        ] else if (p.link == 'Infrared')
+          const Text('Point your phone at the appliance.'),
         if (p == Profile.catalog) ...[
           gap,
           FutureBuilder<Map<String, String>>(
@@ -252,6 +341,10 @@ class _SetupState extends State<Setup> {
               ? 'Save remote'
               : p == Profile.catalog
               ? 'Test ${command ?? 'command'}'
+              : p == Profile.hub
+              ? 'Test learned key'
+              : p == Profile.light || p == Profile.wled
+              ? 'Test power on'
               : p == Profile.fan
               ? 'Test fan light'
               : p == Profile.projector
@@ -291,14 +384,16 @@ Widget page(
 
 class SignIn extends StatefulWidget {
   final Account account;
-  const SignIn(this.account, {super.key});
+  final bool create;
+  const SignIn(this.account, {super.key, this.create = true});
   @override
   State<SignIn> createState() => _SignInState();
 }
 
 class _SignInState extends State<SignIn> {
   final email = TextEditingController(), password = TextEditingController();
-  bool create = true, busy = false;
+  late bool create = widget.create;
+  bool busy = false;
   String? issue;
   @override
   void dispose() {
@@ -346,7 +441,7 @@ class _SignInState extends State<SignIn> {
       Text(create ? 'Add more devices' : 'Welcome back', style: heading),
       gap,
       const Text(
-        'Keep two remotes as a guest. Sign in for free to add more. Your devices and TV keys stay on this phone.',
+        'Keep two remotes as a guest. Sign in for free to add more. Cloud backup is optional. Connection keys stay on this phone.',
       ),
       gap,
       TextField(
