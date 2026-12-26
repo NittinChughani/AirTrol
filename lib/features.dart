@@ -310,7 +310,9 @@ class _EditorState extends State<Editor> {
     final title = await ask(context, 'Layout name', '', limit: 28);
     if (title == null || !mounted) return;
     if (layouts.any((v) => v.name.toLowerCase() == title.toLowerCase()) &&
-        !await confirm(context, 'Replace layout?', title)) return;
+        !await confirm(context, 'Replace layout?', title)) {
+      return;
+    }
     if (!mounted) return;
     await widget.data.updateLayout(LayoutTemplate(title, d.kind, cols, order, aliases));
     if (mounted) setState(() {});
@@ -324,7 +326,9 @@ class _EditorState extends State<Editor> {
       throw const Failure('This remote has none of those keys.');
     }
     if (missing > 0 && !await confirm(context, 'Use matching keys?',
-        '$missing unavailable. Apply the ${next.keys.length} supported keys?')) return;
+        '$missing unavailable. Apply the ${next.keys.length} supported keys?')) {
+      return;
+    }
     if (!mounted) return;
     setState(() {
       order..clear()..addAll(next.keys);

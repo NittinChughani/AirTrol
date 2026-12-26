@@ -260,6 +260,13 @@ class Account {
     email = null;
     _jwt = null;
     name = null;
+    if (nativeGoogle && _initializing != null) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {
+        // Session removal must also finish if Play services is unavailable.
+      }
+    }
     if (cookie != null) {
       try {
         await _call('sign-out', data: {}, cookie: cookie);

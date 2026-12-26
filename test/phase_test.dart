@@ -152,6 +152,11 @@ void main() {
     await t.pump(const Duration(milliseconds: 661));
     expect(find.byType(Launch), findsNothing);
     expect(find.text('Ready'), findsOneWidget);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump(const Duration(milliseconds: 120));
+    expect(find.byType(Launch), findsNothing);
+    expect(find.text('Ready'), findsOneWidget);
   });
   testWidgets('Reduced motion skips the logo animation', (t) async {
     await t.pumpWidget(

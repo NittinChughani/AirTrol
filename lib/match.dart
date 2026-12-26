@@ -292,7 +292,7 @@ class _MatchViewState extends State<MatchView> {
 
   void next() {
     if (!loading && !sending) {
-      final signal = confirming ? signals?[tests[step]] : null;
+      final signal = confirming ? (signals?[tests[step]]) : null;
       if (signal != null) rejected.add(signal);
       i++;
       prepare();
