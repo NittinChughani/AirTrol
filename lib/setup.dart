@@ -469,7 +469,7 @@ class _SignInState extends State<SignIn> {
     });
   }
 
-  Future<void> submit({bool google = false, bool resend = false}) async {
+  Future<void> submit({bool google = false, bool browser = false, bool resend = false}) async {
     if (busy) return;
     FocusScope.of(context).unfocus();
     setState(() { busy = true; issue = null; });
@@ -477,6 +477,8 @@ class _SignInState extends State<SignIn> {
     try {
       if (widget.account.email != null) {
         await widget.account.exit();
+      } else if (browser) {
+        await widget.account.googleBrowser();
       } else if (google) {
         await widget.account.google();
       } else if (resend) {
@@ -547,6 +549,9 @@ class _SignInState extends State<SignIn> {
           onPressed: busy ? null : ()=>submit(google:true),
           icon: const CustomPaint(size:Size.square(19),painter:GoogleMark()),
           label:const Text('Continue with Google')),
+        if (widget.account.nativeGoogle && issue != null)
+          TextButton(onPressed: busy ? null : () => submit(browser: true),
+            child: const Text('Use Google in browser')),
         Row(children:[const Expanded(child:Divider()),
           Padding(padding:const EdgeInsets.all(14),child:Text('or',style:TextStyle(color:context.sub))),
           const Expanded(child:Divider())]),

@@ -70,6 +70,7 @@ class _KeypadState extends State<Keypad> {
   Appliance get d => widget.item;
   late final loaded = d.keys();
   final search = TextEditingController();
+  bool failed = false;
   String? status, mode;
   bool busy = false, editing = false;
   @override
@@ -102,11 +103,14 @@ class _KeypadState extends State<Keypad> {
     setState(() {
       busy = true;
       status = 'Sending…';
+      failed = false;
     });
     try {
       await widget.control.send(d, key);
       status = 'Sent · $key';
     } catch (e) {
+      failed = true;
+      if (mounted) HapticFeedback.mediumImpact();
       status = e is Failure ? e.message : 'Could not transmit this command.';
     } finally {
       if (mounted) setState(() => busy = false);
@@ -218,7 +222,10 @@ class _KeypadState extends State<Keypad> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     const SizedBox(height: 6),
-                    if (!compact || editing)
+                    if (failed && !editing)
+                      TextButton(onPressed: () => diagnoseRemote(context, d,
+                        widget.control, widget.data), child: const Text('Check connection')),
+                    if (!compact || editing || failed)
                       Text(
                         editing
                             ? 'Tap keys to pin or unpin them. No signal will be sent.'
@@ -277,10 +284,10 @@ class _KeypadState extends State<Keypad> {
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         itemCount: filtered.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: d.columns == 0
+                          crossAxisCount: MediaQuery.textScalerOf(context).scale(16) > 23 ? 2 : d.columns == 0
                               ? (large ? 2 : 3)
                               : d.columns,
-                          mainAxisExtent: large ? 86 : 72,
+                          mainAxisExtent: large ? math.max(86.0, MediaQuery.textScalerOf(context).scale(36) + 34) : 72,
                           mainAxisSpacing: 10,
                           crossAxisSpacing: 10,
                         ),
@@ -321,7 +328,7 @@ class _KeypadState extends State<Keypad> {
                                 ),
                                 onPressed: () => press(k),
                                 child: pad && arrows.containsKey(k)
-                                    ? Icon(arrows[k], size: 36)
+                                    ? Icon(arrows[k], size: 36, semanticLabel: k)
                                     : Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [

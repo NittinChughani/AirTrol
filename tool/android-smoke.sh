@@ -16,10 +16,27 @@ adb shell wm dismiss-keyguard
 sleep 2
 adb shell am start -W -n "$package/.MainActivity"
 sleep 6
+# Slow CI emulators sometimes put the launcher ANR dialog over the app.
+# Only dismiss Quickstep's dialog. Any AirTrol crash or ANR must fail the test.
+read_screen() {
+  local name="$1"
+  adb shell uiautomator dump /sdcard/window.xml
+  adb pull /sdcard/window.xml "/tmp/$name.xml"
+  if grep -q "Quickstep isn't responding" "/tmp/$name.xml"; then
+    python3 - "$name" <<'PYCODE'
+import re, subprocess, sys, xml.etree.ElementTree as ET
+node = ET.parse('/tmp/'+sys.argv[1]+'.xml').find('.//node[@text="Wait"]')
+x1,y1,x2,y2 = map(int,re.findall(r'\d+',node.attrib['bounds']))
+subprocess.run(['adb','shell','input','tap',str((x1+x2)//2),str((y1+y2)//2)],check=True)
+PYCODE
+    sleep 2
+    adb shell uiautomator dump /sdcard/window.xml
+    adb pull /sdcard/window.xml "/tmp/$name.xml"
+  fi
+}
+read_screen window
 adb exec-out screencap -p > /tmp/home.png
 adb shell pidof "$package"
-adb shell uiautomator dump /sdcard/window.xml
-adb pull /sdcard/window.xml /tmp/window.xml
 grep -q 'Your first remote' /tmp/window.xml
 grep -q 'Add a device' /tmp/window.xml
 grep -q 'Routines' /tmp/window.xml
@@ -38,8 +55,7 @@ adb shell am start -W -n "$package/.MainActivity"
 sleep 6
 adb exec-out screencap -p > /tmp/light-home.png
 adb shell pidof "$package"
-adb shell uiautomator dump /sdcard/after.xml
-adb pull /sdcard/after.xml /tmp/after.xml
+read_screen after
 grep -q 'Your first remote' /tmp/after.xml
 python3 - <<'PY'
 from PIL import Image

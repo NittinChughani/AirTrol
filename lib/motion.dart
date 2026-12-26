@@ -177,7 +177,7 @@ class Boot extends StatefulWidget {
 class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
   late final anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: const Duration(milliseconds: 1050),
   );
   bool ready = false, failed = false, started = false;
   @override
@@ -193,8 +193,7 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
           await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
         }
         if (mounted && !MediaQuery.disableAnimationsOf(context)) {
-          // Some Android launchers display only a static system icon.
-          // Always run the complete assembly on the first visible surface.
+          // Both native launch surfaces supply only the background.
           anim.forward();
         }
       });

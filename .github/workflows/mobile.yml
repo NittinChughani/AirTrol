@@ -3,7 +3,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths-ignore: ["pubspec.yaml", ".github/workflows/prepare.yml"]
   workflow_dispatch:
 env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -21,7 +20,7 @@ jobs:
         with:
           flutter-version: '3.50.4'
           cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub --dart-define=CAPTURE=true
       - run: python3 tool/launch.py
@@ -58,8 +57,16 @@ jobs:
         with:
           flutter-version: '3.50.4'
           cache: true
-      - run: flutter pub get
-      - run: flutter build ${{ matrix.target }} --no-pub
+      - run: flutter pub get --enforce-lockfile
+      - name: Build mobile app
+        env:
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          python3 tool/google_config.py
+          flutter build ${{ matrix.target }} --no-pub \
+            --dart-define="GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID" \
+            --dart-define="GOOGLE_IOS_CLIENT_ID=$GOOGLE_IOS_CLIENT_ID"
       - name: Save release candidate
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4

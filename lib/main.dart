@@ -18,6 +18,7 @@ part 'remote.dart';
 part 'browse.dart';
 part 'keypad.dart';
 part 'setup.dart';
+part 'diagnostics.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -270,7 +271,7 @@ class _HomeState extends State<Home> {
                 ].contains(d.profile) ||
                 d.columns != 0
             ? Keypad(d, widget.control, data)
-            : Remote(d, widget.control),
+            : Remote(d, widget.control, data: data),
       ),
     );
     refresh();
@@ -303,6 +304,11 @@ class _HomeState extends State<Home> {
                 title: const Text('Customize remote'),
                 onTap: () => Navigator.pop(c, 3),
               ),
+            ListTile(
+              leading: const Icon(Icons.monitor_heart_outlined),
+              title: const Text('Connection check'),
+              onTap: () => Navigator.pop(c, 6),
+            ),
             if (d.online && d.profile != Profile.pointer)
               ListTile(
                 leading: const Icon(Icons.wifi),
@@ -326,6 +332,11 @@ class _HomeState extends State<Home> {
       ),
     );
     if (selection == null || !mounted) return;
+    if (selection == 6) {
+      await diagnoseRemote(context, d, widget.control, data);
+      refresh();
+      return;
+    }
     if (selection == 5) {
       await reconnect(context, d, data, widget.control);
       refresh();
@@ -580,6 +591,15 @@ class _HomeState extends State<Home> {
           Text(r,style: TextStyle(color: context.sub, fontWeight: FontWeight.w600)),
           Divider(color: context.edge),
           for (final d in items.where((v) => v.room == r)) device(d),
+          if (data.inRoom(r).isNotEmpty)
+            ExpansionTile(
+              key: ValueKey(r),
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Room routines'),
+              leading: const Icon(Icons.playlist_play_rounded),
+              children: [Routines(data, widget.control, compact: true,
+                room: r, addDevice: add)],
+            ),
         ],
         gap,
         OutlinedButton.icon(onPressed: add, icon: const Icon(Icons.add),

@@ -98,6 +98,13 @@ List<String> trialKeys(String kind, List<String> keys) {
   return candidates.toList();
 }
 
+List<Choice> prioritizeSaved(List<Choice> items, Library library) {
+  final saved = library.devices.map((v) =>
+      v.codeId.isEmpty ? v.profile.name : v.codeId).toSet();
+  bool known(Choice v) => saved.contains(v.entry?.id ?? v.profile.name);
+  return [...items.where(known), ...items.where((item) => !known(item))];
+}
+
 class MatchView extends StatefulWidget {
   const MatchView({
     super.key,
@@ -138,7 +145,10 @@ class _MatchViewState extends State<MatchView> {
   bool get hub => !widget.ir;
   List<String> tests = [], options = [];
   final seen = <String>{};
-  Choice get current => widget.items[i];
+  final rejected = <String>{};
+  Map<String, String>? signals;
+  late final candidates = prioritizeSaved(widget.items, widget.library);
+  Choice get current => candidates[i];
   Appliance make() => Appliance(
     current.profile,
     name.text.trim(),
@@ -177,7 +187,13 @@ class _MatchViewState extends State<MatchView> {
         final map = await current.entry?.commands();
         final all = map?.keys.toList() ?? await make().keys();
         if (!mounted) return;
-        final list = trialKeys(widget.kind, all);
+        signals = map;
+        final ranked = trialKeys(widget.kind, all);
+        final list = ranked.where((key) => !rejected.contains(map?[key])).toList();
+        if (ranked.isNotEmpty && list.isEmpty) {
+          i++;
+          continue;
+        }
         if (list.isEmpty && all.isNotEmpty) {
           options = all;
           break;
@@ -236,6 +252,7 @@ class _MatchViewState extends State<MatchView> {
       if (hub && entity.text.trim().isEmpty) {
         throw const Failure('Enter your Broadlink remote entity.');
       }
+      HapticFeedback.selectionClick();
       await widget.control.send(make(), tests[step]);
       if (mounted) setState(() => confirming = true);
     } catch (e) {
@@ -275,6 +292,8 @@ class _MatchViewState extends State<MatchView> {
 
   void next() {
     if (!loading && !sending) {
+      final signal = confirming ? signals?[tests[step]] : null;
+      if (signal != null) rejected.add(signal);
       i++;
       prepare();
     }
@@ -338,6 +357,7 @@ class _MatchViewState extends State<MatchView> {
           OutlinedButton(
             onPressed: () {
               seen.clear();
+              rejected.clear();
               i = 0;
               prepare();
             },
@@ -453,6 +473,7 @@ class _MatchViewState extends State<MatchView> {
                       if (step + 1 < tests.length) {
                         step++;
                       } else {
+                        HapticFeedback.lightImpact();
                         matched = true;
                       }
                     }),
