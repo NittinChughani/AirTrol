@@ -1,0 +1,26 @@
+name: Mobile dependencies
+on:
+  pull_request:
+    paths: ['.github/workflows/prepare.yml']
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - run: flutter pub get
+      - run: |
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" .
+          sha256sum apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android tools and lock
+          path: |
+            pubspec.lock
+            apksigner.jar
+          retention-days: 1
