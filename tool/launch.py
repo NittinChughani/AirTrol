@@ -6,15 +6,15 @@ from zlib import crc32
 def block(tag, data):
     return pack('>I', len(data)) + tag + data + pack('>I', crc32(tag + data))
 
-frames = [Path(f'build/launch/{i}.png').read_bytes() for i in range(37)]
+frames = [Path(f'build/launch/{i}.png').read_bytes() for i in range(38)]
 header = frames[0][:33]
 result = bytearray(header + block(b'acTL', pack('>II', len(frames), 0)))
 sequence = 0
 for i, frame in enumerate(frames):
     assert frame[:33] == header
     width, height = unpack('>II', frame[16:24])
-    delay = 1 if i < len(frames)-1 else 48
-    result += block(b'fcTL', pack('>IIIIIHHBB', sequence, width, height, 0, 0, delay, 24, 0, 0))
+    delay = 1 if i < len(frames)-1 else 40
+    result += block(b'fcTL', pack('>IIIIIHHBB', sequence, width, height, 0, 0, delay, 20, 0, 0))
     sequence += 1
     pos = 33
     while pos < len(frame):

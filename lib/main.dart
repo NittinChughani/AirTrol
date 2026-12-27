@@ -73,12 +73,31 @@ class AirTrol extends StatefulWidget {
   State<AirTrol> createState() => _AirTrolState();
 }
 
-class _AirTrolState extends State<AirTrol> {
+class _AirTrolState extends State<AirTrol> with WidgetsBindingObserver {
   Library get data => widget.data;
   @override
   void initState() {
     super.initState();
-    if (!data.preview) restore();
+    if (!data.preview) {
+      WidgetsBinding.instance.addObserver(this);
+      restore();
+    }
+  }
+
+  bool restoring = false;
+  DateTime? checked;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !data.account.signingIn &&
+        (checked == null || DateTime.now().difference(checked!) > const Duration(minutes: 2))) {
+      unawaited(restore());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Widget start(Widget home) => data.preview
@@ -91,11 +110,16 @@ class _AirTrolState extends State<AirTrol> {
           },
         );
   Future<void> restore() async {
+    if (restoring) return;
+    restoring = true;
     try {
       await data.account.restore();
+      checked = DateTime.now();
       if (mounted) setState(() {});
     } catch (_) {
-      /* Offline remotes remain usable. */
+      checked = null; // Retry on resume without blocking offline control.
+    } finally {
+      restoring = false;
     }
   }
 
@@ -148,6 +172,14 @@ class _AirTrolState extends State<AirTrol> {
       ),
     );
   }
+}
+
+Widget remoteView(Appliance device, Control control, Library data, {bool preview = false}) {
+  const grids = [Profile.catalog, Profile.hub, Profile.light, Profile.media,
+    Profile.ptz, Profile.pc, Profile.androidTv, Profile.wled];
+  return grids.contains(device.profile) || device.columns != 0
+      ? Keypad(device, control, data, preview: preview)
+      : Remote(device, control, data: data, preview: preview);
 }
 
 class Home extends StatefulWidget {
@@ -325,20 +357,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            [
-                  Profile.catalog,
-                  Profile.hub,
-                  Profile.light,
-                  Profile.media,
-                  Profile.ptz,
-                  Profile.pc,
-                  Profile.androidTv,
-                  Profile.wled,
-                ].contains(d.profile) ||
-                d.columns != 0
-            ? Keypad(d, widget.control, data)
-            : Remote(d, widget.control, data: data),
+        builder: (_) => remoteView(d,widget.control,data),
       ),
     );
     refresh();
@@ -448,10 +467,46 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       data.history.remove(d.id);
       if (!data.devices.any((v) => v.room == room)) room = null;
     } else {
+      HapticFeedback.selectionClick();
       d.pinned = !d.pinned;
     }
     refresh();
     await data.save();
+  }
+
+  bool sending = false;
+  Future<void> quickSend(Appliance d, String key) async {
+    if (sending || d.reconnect) return;
+    HapticFeedback.selectionClick();
+    setState(() => sending = true);
+    try {
+      if (!(await d.keys()).contains(key)) throw const Failure('Choose another quick key.');
+      if (!mounted || !data.devices.contains(d)) return;
+      await widget.control.send(d,key);
+      if (mounted) context.say(transmission(d,key));
+    } catch (e) {
+      if (mounted) {
+        HapticFeedback.mediumImpact();
+        context.say(e is Failure ? e.message : 'Could not send that command.');
+      }
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Widget quickKeys(Appliance d) {
+    if (!d.pinned || d.reconnect || d.shortcuts.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(spacing: 8, runSpacing: 4, children: [
+        for (final key in d.shortcuts.take(3))
+          OutlinedButton(
+            onPressed: sending ? null : () => quickSend(d,key),
+            child: Text(d.aliases.containsKey(key) ? '${d.aliases[key]} · $key' : key,
+                semanticsLabel: '${d.name}, $key'),
+          ),
+      ]),
+    );
   }
 
   Widget device(Appliance d) => ListTile(
@@ -719,9 +774,10 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
           icon: const Icon(Icons.settings_remote_outlined),
           label: const Text('Open remote'),
         ),
+        quickKeys(hero),
         if (favorites.isNotEmpty) ...[
           gap, const Text('Favorites', style: sectionTitle),
-          for (final d in favorites) shortcut(d),
+          for (final d in favorites) ...[shortcut(d), quickKeys(d)],
         ],
         if (data.routines.isNotEmpty) ...[
           gap, const Text('Quick actions', style: sectionTitle),
@@ -902,7 +958,7 @@ class BrandMark extends CustomPainter {
       ((t - start) / (end - start)).clamp(0, 1),
     );
     for (int i = 0; i < 4; i++) {
-      final v = i.isEven ? progress(.01, .36) : progress(.08, .41);
+      final v = i.isEven ? progress(.01, .42) : progress(.09, .47);
       c.save();
       c.translate(0, -17 * (1 - v));
       c.drawPath(
@@ -912,7 +968,7 @@ class BrandMark extends CustomPainter {
       c.restore();
       c.rotate(math.pi / 2);
     }
-    final ripple = progress(.36, .79);
+    final ripple = progress(.41, .84);
     if (ripple > 0 && ripple < 1) {
       c.drawCircle(
         Offset.zero,
@@ -925,7 +981,7 @@ class BrandMark extends CustomPainter {
     }
     c.drawCircle(
       Offset.zero,
-      3.75 * Curves.easeOutBack.transform(((t - .23) / .22).clamp(0, 1)),
+      3.75 * Curves.easeOutBack.transform(((t - .29) / .23).clamp(0, 1)),
       Paint()..color = accent,
     );
   }

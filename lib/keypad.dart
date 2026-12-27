@@ -57,11 +57,15 @@ class _CommandPickerState extends State<CommandPicker> {
   }
 }
 
+String transmission(Appliance d, String key) =>
+    d.online ? 'Sent via ${d.link} · $key' : 'Sent by IR · $key';
+
 class Keypad extends StatefulWidget {
+  final bool preview;
   final Appliance item;
   final Control control;
   final Library data;
-  const Keypad(this.item, this.control, this.data, {super.key});
+  const Keypad(this.item, this.control, this.data, {super.key, this.preview = false});
   @override
   State<Keypad> createState() => _KeypadState();
 }
@@ -82,6 +86,10 @@ class _KeypadState extends State<Keypad> {
   Future<void> press(String key) async {
     if (busy) return;
     HapticFeedback.selectionClick();
+    if (widget.preview) {
+      setState(() => status = 'Preview · $key');
+      return;
+    }
     if (editing) {
       final previous = [...d.shortcuts];
       setState(() {
@@ -107,7 +115,7 @@ class _KeypadState extends State<Keypad> {
     });
     try {
       await widget.control.send(d, key);
-      status = 'Sent · $key';
+      status = transmission(d,key);
     } catch (e) {
       failed = true;
       if (mounted) HapticFeedback.mediumImpact();
@@ -120,8 +128,8 @@ class _KeypadState extends State<Keypad> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(d.name),
-      actions: [
+      title: Text(widget.preview ? 'Layout preview' : d.name),
+      actions: widget.preview ? null : [
         if (!editing)
           FutureBuilder<List<String>>(
             future: loaded,
@@ -225,11 +233,11 @@ class _KeypadState extends State<Keypad> {
                     if (failed && !editing)
                       TextButton(onPressed: () => diagnoseRemote(context, d,
                         widget.control, widget.data), child: const Text('Check connection')),
-                    if (!compact || editing || failed)
-                      Text(
+                    if (!compact || editing || failed || status != null || widget.preview)
+                      Semantics(liveRegion: true, child: Text(
                         editing
                             ? 'Tap keys to pin or unpin them. No signal will be sent.'
-                            : status ??
+                            : widget.preview ? (status ?? 'Preview only · No signal will be sent.') : status ??
                                   '${d.room} · ${d.link} · ${keys.length} keys',
                         style: TextStyle(
                           color: editing || status != null
@@ -238,7 +246,7 @@ class _KeypadState extends State<Keypad> {
                         ),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                      ),
+                      )),
                     gap,
                     TextField(
                       controller: search,

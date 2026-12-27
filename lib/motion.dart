@@ -123,7 +123,7 @@ class Launch extends StatelessWidget {
   Widget build(BuildContext context) {
     double stage(double a, double b) =>
         Curves.easeOutCubic.transform(((progress - a) / (b - a)).clamp(0, 1));
-    final t = stage(.37, .64);
+    final t = stage(.40, .65);
     return ColoredBox(
       color: ink,
       child: Center(
@@ -152,7 +152,7 @@ class Launch extends StatelessWidget {
               ),
             ),
             Opacity(
-              opacity: stage(.48, .69),
+              opacity: stage(.54, .75),
               child: const Text(
                 'Control through the air.',
                 style: TextStyle(color: Color(0xffbab8ae), fontSize: 14),
@@ -177,7 +177,7 @@ class Boot extends StatefulWidget {
 class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
   late final anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1050),
+    duration: const Duration(milliseconds: 1850),
   );
   bool ready = false, failed = false, started = false;
   @override
@@ -230,7 +230,7 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            if (ready || t >= .79)
+            if (ready || t >= .84)
               failed
                   ? const Center(
                       child: Text('Unlock your phone and restart AirTrol.'),
@@ -241,7 +241,7 @@ class _BootState extends State<Boot> with SingleTickerProviderStateMixin {
             if (t < 1)
               IgnorePointer(
                 child: Opacity(
-                  opacity: ((1 - t) / .21).clamp(0, 1),
+                  opacity: ((1 - t) / .16).clamp(0, 1),
                   child: Launch(t),
                 ),
               ),

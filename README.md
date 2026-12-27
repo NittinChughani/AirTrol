@@ -33,13 +33,13 @@ Add a device by category and brand, test a suggested configuration and save the 
 |:---|:---|:---|:---|
 | Last-used remote, favorites and quick actions | Your complete library, grouped by room | Save and run sequences of supported commands | Sign in, manage appearance and back up remotes |
 
-### What’s new in 0.5.0
+### What’s new in 0.5.1
 
-- Switch between charcoal and ceramic in **Profile**. The new palette spreads from the switch while you stay on the same screen.
-- Open **Devices** to add another remote. Expand **Room routines** to run a sequence that uses only devices in that room.
-- Choose **Connection check** in a device’s menu to check the connection without sending commands.
-- Reuse quick keys with **Customize remote → Saved layouts**. Each template stays on your phone and skips unsupported keys after confirmation.
-- On a paired Android Bluetooth trackpad, tap with two fingers to right-click or slide both fingers to scroll.
+- **Google sign-in** keeps the native account picker. AirTrol now verifies your session before closing the sign-in screen and restores it on your next launch.
+- **Home** shows up to three quick keys beneath each favorite. Pin a remote, then choose the keys in **Customize remote**.
+- **Preview layout** lets you try the remote before saving it. Buttons respond to touch without sending signals.
+- **Motion and touch** include a 1.85-second cold launch, light haptics on supported phones and clearer command feedback.
+- **Bluetooth trackpad** retries a dropped connection once while the saved trackpad is open on Android. It never replays your input.
 
 ## See AirTrol in action
 
@@ -75,7 +75,7 @@ Compatibility depends on the model, region and hardware. Infrared commands do no
 3. Choose the category and brand, then confirm the test command that works.
 4. Save your remote. Guests can keep two remotes. A free account unlocks additional devices and optional backup.
 
-**Already using 0.4.0?** Install the signed 0.5.0 APK over your existing app. Keep AirTrol installed so Android retains your remotes and settings.
+**Already using 0.5.0?** Install the signed 0.5.1 APK over your existing app. Keep AirTrol installed so Android retains your remotes and settings.
 
 AirTrol supports Android and iOS development with Flutter. The public APK is for Android. The gallery displays mobile screenshots and is not a browser remote.
 
@@ -120,9 +120,13 @@ These profiles need validation on real appliances. Each test sends one command a
 3. Choose a profile. To use BRAVIA, enable IP control and configure a pre-shared key on your own TV. Enter its private IPv4 address and the key. Sony IRCC-IP sends that key over unencrypted local HTTP. Use only a trusted home network and a dedicated key.
 4. Confirm the command, then save the remote. Use the device menu to favorite or remove it.
 
-Guests can add two devices. A free Neon Auth account allows additional devices. Signing out preserves saved remotes on this phone. The limit is enforced locally. Profile provides optional manual backup and restore. Passwords go to Neon Auth over HTTPS. Session cookies and local profiles use platform secure storage. Never commit signing keys, database credentials, TV keys or session cookies.
+Guests can add two devices. A free AirTrol account allows additional devices. Signing out preserves saved remotes on this phone. The limit is enforced locally. Profile provides optional manual backup and restore. Passwords go to Neon Auth over HTTPS. Session credentials and local profiles use platform secure storage. Never commit signing keys, database credentials, TV keys or session cookies.
 
-Use **Continue with Google** to start the system account flow. If the native flow fails, choose the browser option or use email. Email and password users must verify their email with the six-digit Neon code before AirTrol accepts a session. A pending registration alone does not unlock an account. If you registered before verification was required, sign in to receive a code. Check spam for messages from Neon Auth. AirTrol uses its own Google OAuth project. Neon handles session verification and email delivery.
+Use **Continue with Google** to start the system account flow. The release build keeps retries inside the native flow. Use the same sign-in method on each phone. Native Google and email sign-in have separate backup libraries even when the email addresses match. Email and password users must verify their email with the six-digit Neon code before AirTrol accepts a session. A pending registration alone does not unlock an account. If you registered before verification was required, sign in to receive a code. Check spam for messages from Neon Auth. AirTrol uses its own Google OAuth project. Neon Auth handles email verification and delivery.
+
+The [mobile session service](backend/mobile/service.mjs) verifies Google ID tokens against Google’s signing keys and the AirTrol web client ID. It assigns each verified Google subject its own backup library and issues a 30-day session. The database stores only a digest of the random session token. Signing out clears the phone’s copy and attempts server revocation. Existing email and browser sessions continue to use Neon Auth.
+
+For a separate deployment, apply [the library schema](backend/library.sql) and [the mobile migration](backend/mobile/sessions.sql) to a Neon database with Neon Auth enabled. Deploy the bundled Node.js handler built by [Mobile sessions](.github/workflows/sessions.yml) as a Neon function with the database connection and the same public `GOOGLE_SERVER_CLIENT_ID`. Point the app and the live checks at your own endpoints. Keep the database connection string on the server.
 
 For local builds, pass the Web OAuth client ID as `GOOGLE_SERVER_CLIENT_ID` and the iOS client ID as `GOOGLE_IOS_CLIENT_ID` in Flutter's Dart defines. Set the same environment variables when running [the iOS scheme setup](tool/google_config.py) before the iOS build. Register the Android package and the SHA-1 of the certificate used to sign your build in Google Cloud. Local builds without client IDs use the browser flow. The Google client secret belongs only in the Neon provider settings.
 

@@ -279,6 +279,7 @@ class _MatchViewState extends State<MatchView> {
         throw const Failure('Enter a shorter name and room.');
       }
       await widget.library.add(d);
+      if (mounted) HapticFeedback.lightImpact();
       if (mounted) widget.finish(d);
     } catch (e) {
       if (mounted) {

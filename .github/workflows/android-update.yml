@@ -3,16 +3,16 @@ on:
   pull_request:
     paths:
       - '.github/workflows/android-update.yml'
-      - '.github/releases/0.5.0.patch'
+      - '.github/releases/0.5.1.patch'
       - 'tool/android-smoke.sh'
   push:
     branches: [main]
-    paths: ['.github/releases/0.5.0.patch']
+    paths: ['.github/releases/0.5.1.patch']
 permissions:
   actions: read
   contents: read
 env:
-  APK: AirTrol-0.5.0.apk
+  APK: AirTrol-0.5.1.apk
   GH_REPO: ${{ github.repository }}
 jobs:
   verify:
@@ -28,35 +28,35 @@ jobs:
         with:
           name: Android release candidate
           github-token: ${{ github.token }}
-          run-id: 52069266643
+          run-id: 52075371891
           path: ${{ runner.temp }}/candidate
       - name: Check source and restore offline signature
         run: |
           set -euo pipefail
-          git fetch --depth=1 origin 843ee9263b69b65edaef3df219547169ddf5220e
+          git fetch --depth=1 origin 4ef612dc6007dea11b4bc76c6e942101d429e8d8
           git diff --exit-code FETCH_HEAD HEAD -- lib android ios assets pubspec.yaml pubspec.lock tool/google_config.py
           cd "$RUNNER_TEMP/candidate"
-          echo '117a111763cdc73d680bf577727b4d1ed17086aa9e3e69e3199b201737f8e74c  app-release.apk' | sha256sum -c -
+          echo '257d1be857e668d48dce477540641069f5ad4d653712596466914341755a351c  app-release.apk' | sha256sum -c -
           # This binary diff contains only the public signing changes from apksigner.
-          git apply --no-index -p2 "$GITHUB_WORKSPACE/.github/releases/0.5.0.patch"
+          git apply --no-index -p2 "$GITHUB_WORKSPACE/.github/releases/0.5.1.patch"
           mv app-release.apk "$GITHUB_WORKSPACE/$APK"
           cd "$GITHUB_WORKSPACE"
-          echo "f7112f2522258c8f81dd468c91426ad4026880f5e22d2cafed8aee254a5d2a1a  $APK" > "$APK.sha256"
+          echo "8e14f0e181f3abd7b4402c5472b8d0485e42d7094669825a3a139f3b5670b4f9  $APK" > "$APK.sha256"
           sha256sum -c "$APK.sha256"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/cert
           grep -Fi 'certificate SHA-256 digest: b0bfbbf10df04f6c7d52435e87acad7265e13321e6385b23187a70cb5d40d432' /tmp/cert
           "$tools/zipalign" -c 4 "$APK"
           "$tools/aapt" dump badging "$APK" > /tmp/badging
-          grep -F "package: name='com.nittinchughani.airtrol' versionCode='5' versionName='0.5.0'" /tmp/badging
+          grep -F "package: name='com.nittinchughani.airtrol' versionCode='6' versionName='0.5.1'" /tmp/badging
           if grep -q 'application-debuggable' /tmp/badging; then exit 1; fi
       - name: Fetch the previous public release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.4.0 -p 'AirTrol-0.4.0.apk' -D /tmp
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs /tmp/AirTrol-0.4.0.apk
-          mv /tmp/AirTrol-0.4.0.apk /tmp/smoke.apk
+          gh release download v0.5.0 -p 'AirTrol-0.5.0.apk' -D /tmp
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs /tmp/AirTrol-0.5.0.apk
+          mv /tmp/AirTrol-0.5.0.apk /tmp/smoke.apk
       - name: Prepare emulator
         run: |
           python3 -m pip install Pillow
@@ -65,7 +65,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         env:
-          UPGRADE_APK: ${{ github.workspace }}/AirTrol-0.5.0.apk
+          UPGRADE_APK: ${{ github.workspace }}/AirTrol-0.5.1.apk
         with:
           api-level: 35
           emulator-build: 12414864
@@ -90,8 +90,8 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: |
-            AirTrol-0.5.0.apk
-            AirTrol-0.5.0.apk.sha256
+            AirTrol-0.5.1.apk
+            AirTrol-0.5.1.apk.sha256
   publish:
     name: Publish Android update
     needs: verify
@@ -112,12 +112,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          echo "f7112f2522258c8f81dd468c91426ad4026880f5e22d2cafed8aee254a5d2a1a  $APK" | sha256sum -c -
-          if ! gh release view v0.5.0 >/dev/null 2>&1; then
-            gh release create v0.5.0 "$APK" "$APK.sha256" --target "$GITHUB_SHA" \
-              --title 'AirTrol 0.5.0' --notes-file .github/release-notes.md
+          echo "8e14f0e181f3abd7b4402c5472b8d0485e42d7094669825a3a139f3b5670b4f9  $APK" | sha256sum -c -
+          if ! gh release view v0.5.1 >/dev/null 2>&1; then
+            gh release create v0.5.1 "$APK" "$APK.sha256" --target "$GITHUB_SHA" \
+              --title 'AirTrol 0.5.1' --notes-file .github/release-notes.md
           fi
-          gh release download v0.5.0 --dir downloaded
+          gh release download v0.5.1 --dir downloaded
           (cd downloaded && sha256sum -c "$APK.sha256")
           cmp "$APK" "downloaded/$APK"
-          gh release view v0.5.0 --json url,assets,isDraft,isPrerelease
+          gh release view v0.5.1 --json url,assets,isDraft,isPrerelease

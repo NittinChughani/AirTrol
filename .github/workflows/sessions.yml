@@ -1,0 +1,39 @@
+name: Mobile sessions
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sessions:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:local-test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test sessions against temporary PostgreSQL
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'create role authenticated'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/library.sql -f backend/mobile/sessions.sql
+          cd backend/mobile
+          npm install --no-save --ignore-scripts jose@6.1.3 pg@8.16.3 esbuild@0.25.12
+          node --test check.mjs
+          ./node_modules/.bin/esbuild index.mjs --bundle --platform=node --target=node24 --format=esm --external:pg-native --minify --banner:js="import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);" --outfile=dist/index.mjs
+          cd dist
+          node --input-type=module -e "import api from './index.mjs';if(!api.fetch)throw Error('No handler')"
+          zip -9 function.zip index.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Native session service
+          path: backend/mobile/dist/function.zip
+          retention-days: 3

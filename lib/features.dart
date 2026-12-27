@@ -306,6 +306,18 @@ class _EditorState extends State<Editor> {
   Iterable<LayoutTemplate> get layouts =>
       widget.data.layouts.where((layout) => layout.kind == d.kind);
 
+  void preview() {
+    final draft = Appliance.read(d.toJson())
+      ..name = name
+      ..room = room
+      ..columns = cols;
+    draft.shortcuts..clear()..addAll(order);
+    draft.aliases..clear()..addAll(aliases);
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => remoteView(draft, Control(), Library(preview:true), preview:true),
+    ));
+  }
+
   Future<void> saveTemplate() async {
     final title = await ask(context, 'Layout name', '', limit: 28);
     if (title == null || !mounted) return;
@@ -363,7 +375,16 @@ class _EditorState extends State<Editor> {
         ButtonSegment(value: 3, label: Text('3 wide')),
       ],
       selected: {cols},
-      onSelectionChanged: (v) => setState(() => cols = v.first),
+      onSelectionChanged: (v) {
+        HapticFeedback.selectionClick();
+        setState(() => cols = v.first);
+      },
+    ),
+    if (d.profile != Profile.pointer && (cols != 0 || d.profile != Profile.ptz))
+      TextButton.icon(
+        icon: const Icon(Icons.visibility_outlined),
+        onPressed: preview,
+        label: const Text('Preview layout'),
     ),
     gap,
     ExpansionTile(
@@ -500,6 +521,7 @@ class _EditorState extends State<Editor> {
           ..addAll(aliases);
         try {
           await widget.data.save();
+          if (mounted) HapticFeedback.lightImpact();
         } catch (_) {
           d.name = old.name;
           d.room = old.room;
@@ -547,6 +569,7 @@ class _RoutinesState extends State<Routines> {
     });
     await guard(context, () async {
       await r.run(widget.data, widget.driver, () => !mounted || stop);
+      if (mounted && !stop) HapticFeedback.lightImpact();
       if (mounted) context.say(stop ? 'Routine stopped.' : 'Commands sent.');
     });
     if (mounted) setState(() => running = null);

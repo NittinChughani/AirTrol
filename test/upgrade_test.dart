@@ -125,8 +125,9 @@ void main() {
     await t.pumpAndSettle();
     expect(account.browserCount, 0);
     expect(account.email, isNull);
-    await t.tap(find.text('Use Google in browser'));
+    expect(find.text('Use Google in browser'), findsNothing);
+    await t.tap(find.text('Continue with Google'));
     await t.pumpAndSettle();
-    expect(account.browserCount, 1);
+    expect(account.browserCount, 0);
   });
 }

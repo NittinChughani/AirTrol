@@ -68,9 +68,9 @@ adb exec-out screencap -p > /tmp/ceramic.png
 # switching directly from Profile to Home without a restart.
 adb shell am force-stop "$package"
 if [[ -n "${UPGRADE_APK:-}" ]]; then
-  adb shell dumpsys package "$package" | grep -F 'versionName=0.4.0'
-  adb install -r --no-incremental "$UPGRADE_APK"
   adb shell dumpsys package "$package" | grep -F 'versionName=0.5.0'
+  adb install -r --no-incremental "$UPGRADE_APK"
+  adb shell dumpsys package "$package" | grep -F 'versionName=0.5.1'
 fi
 adb shell am start -W -n "$package/.MainActivity"
 sleep 6

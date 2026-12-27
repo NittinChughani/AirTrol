@@ -138,7 +138,7 @@ void main() {
     expect(pulses.length, 7);
     expect(pulses.first, closeTo(9000, 16));
   });
-  testWidgets('Launch clears in 1.5 seconds with ready local data', (t) async {
+  testWidgets('Launch clears in 1.85 seconds with ready local data', (t) async {
     await t.pumpWidget(
       MaterialApp(home: Boot(Memory(), const Text('Ready'), onReady: () {})),
     );
@@ -149,7 +149,9 @@ void main() {
     expect(early, inExclusiveRange(0.0, .4));
     await t.pump(const Duration(milliseconds: 620));
     expect(t.widget<Launch>(find.byType(Launch)).progress, greaterThan(early));
-    await t.pump(const Duration(milliseconds: 661));
+    await t.pump(const Duration(milliseconds: 1009));
+    expect(find.byType(Launch), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 1));
     expect(find.byType(Launch), findsNothing);
     expect(find.text('Ready'), findsOneWidget);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
