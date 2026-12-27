@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import {SignJWT,generateKeyPair} from 'jose';
@@ -42,7 +43,12 @@ test('Verified Google identity, private backup, restore, rename, expiry and logo
 
 test('Deployed service can query sessions and reach Google signing keys',async()=>{
   const url='https://br-late-grass-bisuhryh-mobile.compute.c-5.ap-southeast-1.aws.neon.tech/';
-  const headers={'Content-Type':'application/json',Authorization:'Bearer '+'a'.repeat(43)};
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+randomBytes(32).toString('base64url')};
+  // Revoking a random nonexistent token is idempotent. A proxy stripping
+  // Authorization would return 401 here even with a functioning database.
+  const revoke=await fetch(url+'logout',{method:'POST',headers,body:'{}'});
+  assert.equal(revoke.status,200);
+  assert.equal((await revoke.json()).ok,true);
   const session=await fetch(url+'session',{method:'POST',headers,body:'{}'});
   assert.equal(session.status,401);
   assert.equal((await session.json()).error,'SESSION');
