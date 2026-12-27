@@ -367,6 +367,7 @@ class _EditorState extends State<Editor> {
     ),
     gap,
     ExpansionTile(
+      key: PageStorageKey('layouts-${d.id}'),
       tilePadding: EdgeInsets.zero,
       title: const Text('Saved layouts'),
       subtitle: Text('Reuse a layout on another ${d.kind.toLowerCase()} remote.'),
@@ -710,7 +711,7 @@ class _RoutinesState extends State<Routines> {
         FilledButton.icon(onPressed: running == null ? () => edit() : null,
           icon: const Icon(Icons.add), label: const Text('New routine'))
       else
-        OutlinedButton.icon(onPressed: widget.addDevice, icon: const Icon(Icons.add),
+        OutlinedButton.icon(onPressed: widget.addDevice, icon: const Icon(Icons.settings_remote_outlined),
           label: const Text('Add a device')),
     ],
   ]);

@@ -341,3 +341,38 @@ class Dock extends StatelessWidget {
     ),
   );
 }
+
+// Keep only one outgoing frame. The new screen stays interactive and the
+// transition repaints its overlay without rebuilding the page on every tick.
+class ThemeReveal extends CustomPainter {
+  final ui.Image frame;
+  final Offset center;
+  final Animation<double> progress;
+  ThemeReveal(this.frame, this.center, this.progress) : super(repaint: progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final reach = Offset(math.max(center.dx, size.width - center.dx),
+        math.max(center.dy, size.height - center.dy)).distance;
+    final t = Curves.easeInOutCubic.transform(progress.value);
+    final radius = 16 + reach * t;
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(bounds)
+      ..addOval(Rect.fromCircle(center: center, radius: radius));
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawImageRect(frame, Rect.fromLTWH(0, 0,
+        frame.width.toDouble(), frame.height.toDouble()), bounds, Paint());
+    canvas.restore();
+    canvas.drawCircle(center, radius, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = red.withValues(alpha: .45 * (1 - t)));
+  }
+
+  @override
+  bool shouldRepaint(ThemeReveal old) =>
+      frame != old.frame || center != old.center || progress != old.progress;
+}

@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui show Image;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
@@ -157,7 +159,50 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
+  final canvasKey = GlobalKey(), switchKey = GlobalKey();
+  late final reveal = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 360),
+  )..addStatusListener((status) {
+    if (status == AnimationStatus.completed && mounted) clearFrame();
+  });
+  ui.Image? oldFrame;
+  Offset origin = Offset.zero;
+
+  void clearFrame() {
+    final previous = oldFrame;
+    if (previous == null) return;
+    setState(() => oldFrame = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+  }
+
+  void changeAppearance() {
+    HapticFeedback.selectionClick();
+    final canvas = canvasKey.currentContext?.findRenderObject();
+    final tile = switchKey.currentContext?.findRenderObject();
+    if (oldFrame != null) {
+      reveal.stop();
+      clearFrame();
+    } else if (!MediaQuery.disableAnimationsOf(context) &&
+        canvas is RenderRepaintBoundary && tile is RenderBox && tile.hasSize) {
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      origin = tile.localToGlobal(
+        Offset(rtl ? 26 : tile.size.width - 26, tile.size.height / 2),
+        ancestor: canvas,
+      );
+      try {
+        oldFrame = canvas.toImageSync(
+          pixelRatio: math.min(2.0, MediaQuery.devicePixelRatioOf(context)),
+        );
+        reveal.forward(from: 0);
+      } catch (_) {
+        // A platform view can be between frames. The theme still changes.
+        oldFrame = null;
+      }
+    }
+    widget.theme();
+  }
+
   Library get data => widget.data;
   String? room;
   int tab = 0;
@@ -198,6 +243,8 @@ class _HomeState extends State<Home> {
 
   @override
   void dispose() {
+    reveal.dispose();
+    oldFrame?.dispose();
     if (!data.preview) Library.launch.setMethodCallHandler(null);
     super.dispose();
   }
@@ -449,7 +496,8 @@ class _HomeState extends State<Home> {
             ),
           ),
           const Spacer(),
-          IconButton.filledTonal(
+          if (tab == 1 && data.devices.isNotEmpty)
+            IconButton.filledTonal(
             tooltip: 'Add device',
             onPressed: add,
             style: IconButton.styleFrom(
@@ -523,9 +571,10 @@ class _HomeState extends State<Home> {
         gap,
         Divider(color: context.edge),
         SwitchListTile(
+          key: switchKey,
           contentPadding: EdgeInsets.zero,
           value: data.light,
-          onChanged: (_) => widget.theme(),
+          onChanged: (_) => changeAppearance(),
           title: const Text('Ceramic light theme'),
         ),
         ListTile(
@@ -593,7 +642,7 @@ class _HomeState extends State<Home> {
           for (final d in items.where((v) => v.room == r)) device(d),
           if (data.inRoom(r).isNotEmpty)
             ExpansionTile(
-              key: ValueKey(r),
+              key: PageStorageKey('room-routines-$r'),
               tilePadding: EdgeInsets.zero,
               title: const Text('Room routines'),
               leading: const Icon(Icons.playlist_play_rounded),
@@ -602,8 +651,9 @@ class _HomeState extends State<Home> {
             ),
         ],
         gap,
-        OutlinedButton.icon(onPressed: add, icon: const Icon(Icons.add),
-          label: Text(data.devices.isEmpty ? 'Add a device' : 'Add another device')),
+        if (data.devices.isEmpty)
+          FilledButton.icon(onPressed: add, icon: const Icon(Icons.add),
+            label: const Text('Add a device')),
       ] else if (hero == null) ...[
         WelcomeRemote(loop: !data.preview),
         const Text('Your first remote', textAlign: TextAlign.center, style: heading),
@@ -664,7 +714,7 @@ class _HomeState extends State<Home> {
       ],
       gap,
     ];
-    return Scaffold(
+    final screen = Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -688,6 +738,14 @@ class _HomeState extends State<Home> {
         }
       }),
     );
+    return Stack(fit: StackFit.expand, children: [
+      RepaintBoundary(key: canvasKey, child: screen),
+      if (oldFrame != null)
+        IgnorePointer(child: CustomPaint(
+          key: const ValueKey('theme-reveal'),
+          painter: ThemeReveal(oldFrame!, origin, reveal),
+        )),
+    ]);
   }
 }
 

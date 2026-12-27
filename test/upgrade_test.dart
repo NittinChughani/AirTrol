@@ -102,6 +102,7 @@ void main() {
       onTap: () => left++, onSecondaryTap: () => right++,
     ))));
     final center = t.getCenter(find.byType(SurfacePad));
+    expect(t.getRect(find.byType(SurfacePad)).contains(center + const Offset(60, 0)), isTrue);
     for (final scroll in [false, true]) {
       final first = await t.startGesture(center, pointer: 1);
       final second = await t.startGesture(center + const Offset(60, 0), pointer: 2);

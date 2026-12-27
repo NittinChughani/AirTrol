@@ -179,6 +179,7 @@ class _SurfacePadState extends State<SurfacePad> {
       },
       child: AnimatedContainer(
         duration: motion(context, 120),
+        width: double.infinity,
         height: MediaQuery.sizeOf(context).height.clamp(480, 850) * .4,
         decoration: BoxDecoration(
           color: context.surface,
