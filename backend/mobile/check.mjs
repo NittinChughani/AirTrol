@@ -39,3 +39,16 @@ test('Verified Google identity, private backup, restore, rename, expiry and logo
   await db.query("update airtrol_private.mobile_sessions set expires=now() where subject='456'");
   assert.equal((await call('session',{},b.token)).status,401);
 });
+
+test('Deployed service can query sessions and reach Google signing keys',async()=>{
+  const url='https://br-late-grass-bisuhryh-mobile.compute.c-5.ap-southeast-1.aws.neon.tech/';
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+'a'.repeat(43)};
+  const session=await fetch(url+'session',{method:'POST',headers,body:'{}'});
+  assert.equal(session.status,401);
+  assert.equal((await session.json()).error,'SESSION');
+  const pair=await generateKeyPair('RS256');
+  const token=await new SignJWT({}).setProtectedHeader({alg:'RS256',kid:'test'}).sign(pair.privateKey);
+  const exchange=await fetch(url+'google',{method:'POST',headers,body:JSON.stringify({token})});
+  assert.equal(exchange.status,401);
+  assert.equal((await exchange.json()).error,'GOOGLE_TOKEN');
+});
