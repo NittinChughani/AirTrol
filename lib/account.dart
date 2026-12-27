@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:io';
@@ -13,7 +14,94 @@ class VerificationRequired implements Exception {
   const VerificationRequired();
 }
 
+class SessionExpired implements Exception {}
+
+class MobileSessions {
+  static const host =
+      'br-late-grass-bisuhryh-mobile.compute.c-5.ap-southeast-1.aws.neon.tech';
+
+  Future<Map> post(String path, {String? session, Map data = const {}}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 7);
+    try {
+      final request = await client.postUrl(Uri.https(host, '/$path'));
+      request.followRedirects = false;
+      request.headers.contentType = ContentType.json;
+      if (session != null) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $session');
+      }
+      request.add(utf8.encode(jsonEncode(data)));
+      final reply = await request.close().timeout(const Duration(seconds: 16));
+      if (reply.statusCode == 429) {
+        throw const Failure('Too many attempts. Try again later.');
+      }
+      if (reply.statusCode >= 500) throw const SocketException('Service unavailable');
+      final raw = await reply.transform(utf8.decoder).join().timeout(const Duration(seconds: 8));
+      final json = jsonDecode(raw);
+      if (json is! Map) throw const FormatException();
+      if (reply.statusCode == 401 && session != null && json['error'] == 'SESSION') {
+        throw SessionExpired();
+      }
+      if (reply.statusCode != 200) {
+        throw Failure(switch (json['error']) {
+          'GOOGLE_TOKEN' => 'Google could not verify this sign-in. Choose your account again.',
+          'UNVERIFIED' => 'Verify your email with Google before continuing.',
+          'INVALID_NAME' => 'Use a name with 1 to 60 characters.',
+          _ => 'Could not complete this request. Check the details and try again.',
+        });
+      }
+      return json;
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
 class Account {
+  final MobileSessions _mobile;
+  Account({MobileSessions? mobile}) : _mobile = mobile ?? MobileSessions();
+  static const _prefix = 'mobile:';
+  bool _authenticating = false;
+  bool get signingIn => _authenticating;
+
+  Future<Map> _profile(String token) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final info = await _mobile.post('session', session: token);
+        if (info['email'] is! String || (info['email'] as String).isEmpty ||
+            info['name'] is! String) {
+          throw const Failure('AirTrol could not confirm your account.');
+        }
+        return info;
+      } catch (e) {
+        if (attempt > 0 || (e is! IOException && e is! TimeoutException)) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      }
+    }
+  }
+
+  void _useProfile(Map info) {
+    email = info['email'];
+    name = info['name'];
+    _jwt = null;
+  }
+
+  Future<Map> _authorized(String stored, String path, Map data) async {
+    final current = _revision;
+    try {
+      return await _mobile.post(path, session: stored.substring(_prefix.length), data: data);
+    } on SessionExpired {
+      await _forget(current);
+      throw const Failure('Your session expired. Sign in to continue.');
+    }
+  }
+
+  Future<void> _forget(int current) async {
+    if (current != _revision) return;
+    _revision++;
+    email = name = _jwt = null;
+    await vault.delete(key: sessionKey);
+  }
+
   static const origin = 'https://br-late-grass-bisuhryh-google.compute.c-5.ap-southeast-1.aws.neon.tech';
   static const _browser = MethodChannel('airtrol/signin');
   static const _token = '__Secure-neon-auth.session_token';
@@ -26,11 +114,21 @@ class Account {
   Future<void> rename(String value) async {
     final cookie = await vault.read(key: sessionKey);
     if (cookie == null) throw const Failure('Sign in again.');
-    await _call('update-user', data: {'name': value}, cookie: cookie);
+    if (cookie.startsWith(_prefix)) {
+      await _authorized(cookie,'name',{'name':value});
+    } else {
+      await _call('update-user', data: {'name': value}, cookie: cookie);
+    }
     name = value;
   }
 
   Future<Map> cloud(String action, {Map? payload, String? invitation}) async {
+    final saved = await vault.read(key: sessionKey);
+    if (saved != null && saved.startsWith(_prefix)) {
+      return _authorized(saved,'library',{
+        'action': action, 'payload': ?payload, 'invitation': ?invitation,
+      });
+    }
     _jwt = null;
     await restore();
     if (email == null || _jwt == null) {
@@ -127,13 +225,21 @@ class Account {
     final current = _revision;
     final cookie = await vault.read(key: sessionKey);
     if (cookie == null || current != _revision) return;
+    if (cookie.startsWith(_prefix)) {
+      try {
+        final info = await _profile(cookie.substring(_prefix.length));
+        if (current == _revision) _useProfile(info);
+      } on SessionExpired {
+        await _forget(current);
+      }
+      return;
+    }
     final result = await _call('get-session', cookie: cookie);
     if (current != _revision) return;
     if (verified(result)) {
       _apply(result!);
     } else {
-      email = name = _jwt = null;
-      await vault.delete(key: sessionKey);
+      await _forget(current);
     }
   }
 
@@ -143,7 +249,7 @@ class Account {
 
   Future<void> _accept(List<Cookie> cookies) async {
     final session = _join(cookies, {_token});
-    if (session.isEmpty) throw const Failure('Please sign in again.');
+    if (session.isEmpty) throw const Failure('The sign-in service did not return a session. Try again later.');
     final user = await _call('get-session', cookie:session);
     if (!verified(user)) throw const Failure('Verify your email before signing in.');
     _revision++;
@@ -201,6 +307,29 @@ class Account {
 
   Future<void> google() async {
     if (!nativeGoogle) return googleBrowser();
+    if (_authenticating) return;
+    _authenticating = true;
+    final current = ++_revision;
+    try {
+      final token = await chooseGoogleAccount();
+      if (current != _revision) return;
+      final issued = await _mobile.post('google', data: {'token': token});
+      final session = issued['token'];
+      if (session is! String || !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(session)) {
+        throw const Failure('AirTrol could not create a secure session.');
+      }
+      final profile = await _profile(session);
+      if (current != _revision) return;
+      await vault.write(key: sessionKey, value: '$_prefix$session');
+      if (current == _revision) _useProfile(profile);
+    } on SessionExpired {
+      throw const Failure('AirTrol could not confirm this session. Try again.');
+    } finally {
+      _authenticating = false;
+    }
+  }
+
+  Future<String> chooseGoogleAccount() async {
     final sdk = GoogleSignIn.instance;
     try {
       await (_initializing ??= sdk.initialize(
@@ -217,13 +346,7 @@ class Account {
       if (token == null || token.isEmpty) {
         throw const Failure('Google could not verify this account.');
       }
-      // Only the verified server session can unlock the account.
-      final cookies = <Cookie>[];
-      await _call('sign-in/social', data: {
-        'provider': 'google',
-        'idToken': {'token': token},
-      }, capture: cookies.addAll);
-      await _accept(cookies);
+      return token;
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         throw const Failure('Google sign-in cancelled.');
@@ -269,7 +392,12 @@ class Account {
     }
     if (cookie != null) {
       try {
-        await _call('sign-out', data: {}, cookie: cookie);
+        if (cookie.startsWith(_prefix)) {
+          await _mobile.post('logout',session:cookie.substring(_prefix.length))
+              .timeout(const Duration(seconds: 4));
+        } else {
+          await _call('sign-out', data: {}, cookie: cookie);
+        }
       } catch (_) {
         /* This phone has already discarded the token. */
       }

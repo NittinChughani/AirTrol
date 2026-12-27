@@ -40,7 +40,9 @@ class _SwipePadState extends State<SwipePad> {
     });
     try {
       await widget.control.send(widget.d, k);
+      status = transmission(widget.d, k);
     } catch (e) {
+      if (mounted) HapticFeedback.mediumImpact();
       status = e is Failure ? e.message : 'Could not send command.';
     } finally {
       if (mounted) setState(() => busy = false);
@@ -269,9 +271,32 @@ class BluetoothPad extends StatefulWidget {
 
 class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver {
   bool refreshOnReturn = false;
+  bool foreground = true, closing = false;
+  Timer? recovery, deadline;
+
+  void recover() {
+    final saved = widget.existing?.address;
+    if (!foreground || closing || target == null || target != saved || waiting) return;
+    final device = devices.where((d) => d['id'] == saved).firstOrNull;
+    if (device == null) return;
+    setState(() => issue = 'Connection lost. Reconnecting…');
+    recovery?.cancel();
+    recovery = Timer(const Duration(milliseconds: 1250), () {
+      if (mounted && foreground && !closing && !connected && !waiting &&
+          ModalRoute.of(context)?.isCurrent == true && target == saved) {
+        unawaited(connect(device));
+      }
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && refreshOnReturn) {
+    foreground = state == AppLifecycleState.resumed;
+    if (!foreground && recovery?.isActive == true) {
+      recovery?.cancel();
+      setState(() => issue = 'Disconnected. Choose your device to reconnect.');
+    }
+    if (foreground && refreshOnReturn) {
       refreshOnReturn = false;
       if (mounted && !waiting && !connected) unawaited(list());
     }
@@ -297,7 +322,9 @@ class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver
     }
     channel.setMethodCallHandler((call) async {
       if (!mounted) return;
-      if (call.method == 'state') {
+      if (call.method == 'state' && !closing) {
+        final wasConnected = connected;
+        deadline?.cancel();
         attempt++;
         setState(() {
           waiting = false;
@@ -306,6 +333,8 @@ class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver
               ? null
               : 'Disconnected. Check mouse support on the paired device.';
         });
+        if (wasConnected && !connected) recover();
+        if (!wasConnected && connected && foreground) HapticFeedback.lightImpact();
       }
     });
   }
@@ -314,18 +343,24 @@ class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     attempt++;
+    deadline?.cancel();
+    recovery?.cancel();
     channel.setMethodCallHandler(null);
     release();
     super.dispose();
   }
 
   Future<void> release() async {
+    closing = true;
+    recovery?.cancel();
+    deadline?.cancel();
     try {
       await channel.invokeMethod('close');
     } catch (_) {}
   }
 
   Future<void> list() async {
+    recovery?.cancel();
     setState(() {
       waiting = true;
       issue = null;
@@ -350,6 +385,9 @@ class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver
   }
 
   Future<void> connect(Map device) async {
+    if (closing || waiting || connected || !foreground) return;
+    recovery?.cancel();
+    deadline?.cancel();
     final epoch = ++attempt;
     setState(() {
       target = device['id'];
@@ -359,15 +397,16 @@ class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver
     });
     try {
       await channel.invokeMethod('connect', target);
-      await Future<void>.delayed(const Duration(seconds: 12));
-      if (mounted && attempt == epoch && waiting) {
+      if (!mounted || epoch != attempt || !waiting || closing) return;
+      deadline = Timer(const Duration(seconds: 12), () {
+        if (!mounted || attempt != epoch || !waiting) return;
         setState(() {
           waiting = false;
           issue = 'Could not connect. Check Bluetooth mouse support.';
         });
-      }
+      });
     } catch (_) {
-      if (mounted) {
+      if (mounted && attempt == epoch) {
         setState(() {
           waiting = false;
           issue = 'Connection unavailable.';
@@ -386,6 +425,7 @@ class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver
         connected = false;
         issue = 'Input unavailable. Reconnect your device.';
       });
+      recover();
     }
   }
 
@@ -455,7 +495,7 @@ class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver
   Widget build(BuildContext context) => page(context, 'Bluetooth trackpad', [
     Text(label ?? widget.existing?.name ?? 'Choose a device', style: heading),
     gap,
-    if (issue != null) Text(issue!, style: TextStyle(color: context.accent)),
+    if (issue != null) Semantics(liveRegion:true, child:Text(issue!, style: TextStyle(color: context.accent))),
     if (!connected) ...[
       const Text(
         'Pair your phone with your computer, TV or box in Bluetooth settings first. Approve the request on both devices. The receiver must support a Bluetooth mouse.',

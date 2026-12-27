@@ -163,6 +163,7 @@ class _SetupState extends State<Setup> {
         }
       } else {
         await widget.data.add(device);
+        if (mounted) HapticFeedback.lightImpact();
         if (mounted) Navigator.pop(context, device);
       }
     } catch (e) {
@@ -442,7 +443,7 @@ class _SignInState extends State<SignIn> {
   final email = TextEditingController(), password = TextEditingController();
   final digits = TextEditingController();
   late bool create = widget.create;
-  bool busy = false, verifying = false;
+  bool busy = false, verifying = false, choosing = false;
   int seconds = 0;
   Timer? cooldown;
   String? issue;
@@ -469,16 +470,15 @@ class _SignInState extends State<SignIn> {
     });
   }
 
-  Future<void> submit({bool google = false, bool browser = false, bool resend = false}) async {
+  Future<void> submit({bool google = false, bool resend = false}) async {
     if (busy) return;
     FocusScope.of(context).unfocus();
-    setState(() { busy = true; issue = null; });
+    setState(() { busy = true; choosing = google; issue = null; });
     final address = email.text.trim();
     try {
       if (widget.account.email != null) {
         await widget.account.exit();
-      } else if (browser) {
-        await widget.account.googleBrowser();
+
       } else if (google) {
         await widget.account.google();
       } else if (resend) {
@@ -490,13 +490,16 @@ class _SignInState extends State<SignIn> {
       } else {
         await widget.account.enter(address,password.text,create);
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        HapticFeedback.lightImpact();
+        Navigator.pop(context);
+      }
     } on VerificationRequired {
       if (mounted) waitForCode();
     } catch (e) {
       if (mounted) {
         setState(() {
-          busy = false;
+          busy = choosing = false;
           issue = e is Failure ? e.message : 'Could not reach sign-in. Check your connection.';
         });
       }
@@ -547,11 +550,12 @@ class _SignInState extends State<SignIn> {
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(minimumSize:const Size(0,54)),
           onPressed: busy ? null : ()=>submit(google:true),
-          icon: const CustomPaint(size:Size.square(19),painter:GoogleMark()),
-          label:const Text('Continue with Google')),
-        if (widget.account.nativeGoogle && issue != null)
-          TextButton(onPressed: busy ? null : () => submit(browser: true),
-            child: const Text('Use Google in browser')),
+          icon: choosing
+              ? const SizedBox.square(dimension:19,child:CircularProgressIndicator(strokeWidth:2))
+              : const CustomPaint(size:Size.square(19),painter:GoogleMark()),
+          label:Semantics(liveRegion:true,child:Text(choosing ? 'Signing in…' : 'Continue with Google'))),
+        if (choosing) const SizedBox(height: 12),
+        if (issue != null) ...[gap, ...errors],
         Row(children:[const Expanded(child:Divider()),
           Padding(padding:const EdgeInsets.all(14),child:Text('or',style:TextStyle(color:context.sub))),
           const Expanded(child:Divider())]),
@@ -568,9 +572,9 @@ class _SignInState extends State<SignIn> {
           autofillHints:[create ? AutofillHints.newPassword : AutofillHints.password],
           onSubmitted:(_)=>submit(),
           decoration:const InputDecoration(labelText:'Password',helperText:'At least 8 characters')),
-        gap,...errors,
+        gap,
         FilledButton(onPressed:busy? null:submit,
-          child:Text(busy ? 'Please wait…' : create ? 'Create free account' : 'Sign in')),
+          child:Text(busy && !choosing ? 'Please wait…' : create ? 'Create free account' : 'Sign in')),
         TextButton(onPressed:busy ? null:()=>setState(() {
           issue=null; create=!create;
         }),child:Text(create?'Already registered? Sign in':'Create an account')),

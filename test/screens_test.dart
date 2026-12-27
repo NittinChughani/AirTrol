@@ -75,8 +75,8 @@ void main() {
       ),
     );
     await t.pump();
-    for (int i = 0; i <= 36; i++) {
-      if (i > 0) await t.pump(const Duration(microseconds: 41667));
+    for (int i = 0; i <= 37; i++) {
+      if (i > 0) await t.pump(const Duration(milliseconds: 50));
       final box =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await t.runAsync(() async {

@@ -4,7 +4,8 @@ class Remote extends StatefulWidget {
   final Appliance item;
   final Control control;
   final Library? data;
-  const Remote(this.item, this.control, {super.key, this.data});
+  final bool preview;
+  const Remote(this.item, this.control, {super.key, this.data, this.preview = false});
   @override
   State<Remote> createState() => _RemoteState();
 }
@@ -17,6 +18,10 @@ class _RemoteState extends State<Remote> {
   Future<void> fire(String command) async {
     if (busy) return;
     HapticFeedback.selectionClick();
+    if (widget.preview) {
+      setState(() => feedback = 'Preview · $command');
+      return;
+    }
     setState(() {
       busy = true;
       feedback = 'Sending…';
@@ -220,7 +225,7 @@ class _RemoteState extends State<Remote> {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          if (!ac && !isFan)
+          if (!widget.preview && !ac && !isFan)
             padButton(context, item, [
               ...directions,
               'OK',
@@ -228,7 +233,7 @@ class _RemoteState extends State<Remote> {
             ], widget.control),
         ],
         title: Text(
-          item.room,
+          widget.preview ? 'Layout preview · No signal' : item.room,
           style: TextStyle(fontSize: 15, color: context.sub),
         ),
       ),
@@ -297,7 +302,7 @@ class _RemoteState extends State<Remote> {
                       IconButton.filledTonal(
                         tooltip: 'Cooler',
                         onPressed: degrees > 16 && !busy
-                            ? () => setState(() => degrees--)
+                            ? () { HapticFeedback.selectionClick(); setState(() => degrees--); }
                             : null,
                         icon: const Icon(Icons.remove),
                       ),
@@ -305,7 +310,7 @@ class _RemoteState extends State<Remote> {
                       IconButton.filledTonal(
                         tooltip: 'Warmer',
                         onPressed: degrees < 30 && !busy
-                            ? () => setState(() => degrees++)
+                            ? () { HapticFeedback.selectionClick(); setState(() => degrees++); }
                             : null,
                         icon: const Icon(Icons.add),
                       ),
@@ -325,7 +330,7 @@ class _RemoteState extends State<Remote> {
                     selected: {fan},
                     onSelectionChanged: busy
                         ? null
-                        : (f) => setState(() => fan = f.first),
+                        : (f) { HapticFeedback.selectionClick(); setState(() => fan = f.first); },
                   ),
                   gap,
                   FilledButton(
