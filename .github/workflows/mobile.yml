@@ -25,6 +25,7 @@ jobs:
       - run: flutter test --no-pub --dart-define=CAPTURE=true
       - run: python3 tool/launch.py
       - run: cp tool/gallery.html preview-output/index.html
+      - run: cp tool/privacy.html tool/terms.html tool/legal.css preview-output/
       - run: cp docs/icon.png preview-output/
       - uses: actions/upload-artifact@v4
         with:
