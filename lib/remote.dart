@@ -3,12 +3,14 @@ part of 'main.dart';
 class Remote extends StatefulWidget {
   final Appliance item;
   final Control control;
-  const Remote(this.item, this.control, {super.key});
+  final Library? data;
+  const Remote(this.item, this.control, {super.key, this.data});
   @override
   State<Remote> createState() => _RemoteState();
 }
 
 class _RemoteState extends State<Remote> {
+  bool failed = false;
   String? feedback;
   int degrees = 24, fan = 5;
   bool busy = false;
@@ -18,6 +20,7 @@ class _RemoteState extends State<Remote> {
     setState(() {
       busy = true;
       feedback = 'Sending…';
+      failed = false;
     });
     final target = widget.item;
     String status;
@@ -27,6 +30,8 @@ class _RemoteState extends State<Remote> {
           ? 'TV accepted · $command'
           : 'Sent by IR · ${command == 'Set' ? 'Cool $degrees°C' : command}';
     } catch (e) {
+      failed = true;
+      if (mounted) HapticFeedback.mediumImpact();
       status = e is Failure
           ? e.message
           : 'Could not send. Check the phone and TV connection.';
@@ -353,6 +358,9 @@ class _RemoteState extends State<Remote> {
                   ),
                 ],
                 const SizedBox(height: 22),
+                if (failed)
+                  TextButton(onPressed: () => diagnoseRemote(context, item,
+                    widget.control, widget.data), child: const Text('Check connection')),
                 Semantics(
                   liveRegion: true,
                   child: Text(

@@ -302,6 +302,41 @@ class _EditorState extends State<Editor> {
   late final order = [...d.shortcuts], aliases = {...d.aliases};
   late int cols = d.columns;
   late String name = d.name, room = d.room;
+
+  Iterable<LayoutTemplate> get layouts =>
+      widget.data.layouts.where((layout) => layout.kind == d.kind);
+
+  Future<void> saveTemplate() async {
+    final title = await ask(context, 'Layout name', '', limit: 28);
+    if (title == null || !mounted) return;
+    if (layouts.any((v) => v.name.toLowerCase() == title.toLowerCase()) &&
+        !await confirm(context, 'Replace layout?', title)) {
+      return;
+    }
+    if (!mounted) return;
+    await widget.data.updateLayout(LayoutTemplate(title, d.kind, cols, order, aliases));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> applyTemplate(LayoutTemplate source) async {
+    final next = source.compatible(await d.keys());
+    if (!mounted) return;
+    final missing = source.keys.length - next.keys.length;
+    if (source.keys.isNotEmpty && next.keys.isEmpty) {
+      throw const Failure('This remote has none of those keys.');
+    }
+    if (missing > 0 && !await confirm(context, 'Use matching keys?',
+        '$missing unavailable. Apply the ${next.keys.length} supported keys?')) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      order..clear()..addAll(next.keys);
+      aliases..clear()..addAll(next.aliases);
+      cols = next.columns;
+    });
+    context.say('Layout applied. Save to keep your changes.');
+  }
   @override
   Widget build(BuildContext context) => page(context, 'Customize remote', [
     TextFormField(
@@ -329,6 +364,32 @@ class _EditorState extends State<Editor> {
       ],
       selected: {cols},
       onSelectionChanged: (v) => setState(() => cols = v.first),
+    ),
+    gap,
+    ExpansionTile(
+      key: PageStorageKey('layouts-${d.id}'),
+      tilePadding: EdgeInsets.zero,
+      title: const Text('Saved layouts'),
+      subtitle: Text('Reuse a layout on another ${d.kind.toLowerCase()} remote.'),
+      children: [
+        for (final layout in layouts)
+          ListTile(
+            title: Text(layout.name),
+            subtitle: Text('${layout.keys.length} quick keys'),
+            onTap: () => guard(context, () => applyTemplate(layout)),
+            trailing: IconButton(
+              tooltip: 'Delete layout',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => guard(context, () async {
+                if (!await confirm(context, 'Delete layout?', layout.name) || !mounted) return;
+                await widget.data.updateLayout(layout, remove: true);
+                if (mounted) setState(() {});
+              }),
+            ),
+          ),
+        TextButton.icon(onPressed: () => guard(context, saveTemplate),
+          icon: const Icon(Icons.add), label: const Text('Save as template')),
+      ],
     ),
     gap,
     const Text(
@@ -463,7 +524,9 @@ class Routines extends StatefulWidget {
   final Control driver;
   final bool compact;
   final VoidCallback addDevice;
-  const Routines(this.data, this.driver, {super.key, required this.addDevice, this.compact = false});
+  final String? room;
+  const Routines(this.data, this.driver, {super.key, required this.addDevice,
+      this.compact = false, this.room});
   @override
   State<Routines> createState() => _RoutinesState();
 }
@@ -604,7 +667,9 @@ class _RoutinesState extends State<Routines> {
         const Text('Keep this screen open and point your phone at any infrared devices.'),
       gap,
     ],
-    for (final r in widget.compact ? widget.data.routines.take(3) : widget.data.routines) ...[
+    for (final r in widget.room != null
+        ? widget.data.inRoom(widget.room!)
+        : widget.compact ? widget.data.routines.take(3) : widget.data.routines) ...[
       ListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(r.name),
@@ -646,7 +711,7 @@ class _RoutinesState extends State<Routines> {
         FilledButton.icon(onPressed: running == null ? () => edit() : null,
           icon: const Icon(Icons.add), label: const Text('New routine'))
       else
-        OutlinedButton.icon(onPressed: widget.addDevice, icon: const Icon(Icons.add),
+        OutlinedButton.icon(onPressed: widget.addDevice, icon: const Icon(Icons.settings_remote_outlined),
           label: const Text('Add a device')),
     ],
   ]);

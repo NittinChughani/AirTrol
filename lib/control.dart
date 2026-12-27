@@ -242,6 +242,46 @@ class Control {
   static const ir = MethodChannel('airtrol/infrared');
   Future<bool> emitter() async =>
       Platform.isAndroid && (await ir.invokeMethod<bool>('available') ?? false);
+  Future<String> diagnose(Appliance d) async {
+    if (d.profile == Profile.pointer) {
+      return 'Open the trackpad to check the saved Bluetooth pairing.';
+    }
+    if (d.reconnect) throw const Failure('Reconnect this remote on this phone.');
+    if (!d.online) {
+      if (!await emitter()) {
+        throw const Failure('No infrared emitter detected. Use a compatible hub.');
+      }
+      return 'Emitter detected. Aim at the device. Infrared cannot confirm reception.';
+    }
+    if (d.profile == Profile.sony || d.profile == Profile.wled) {
+      if (!privateHost(d.address)) throw const Failure('Check the local IPv4 address.');
+      if (d.profile == Profile.sony) {
+        final socket = await Socket.connect(InternetAddress(d.address), 80,
+            timeout: const Duration(seconds: 4));
+        socket.destroy();
+        return 'TV address reachable. A command is needed to verify the TV key.';
+      }
+      final state = await requestJson(Uri.http(d.address, '/json/state'),
+          method: 'GET', limit: 65536);
+      if (state is! Map || state['on'] is! bool) {
+        throw const Failure('Unexpected response. Check the WLED address.');
+      }
+      return state['on'] ? 'WLED connected · On' : 'WLED connected · Off';
+    }
+    if (d.key.isEmpty || !RegExp(r'^[a-z_]+\.[a-z0-9_]+$').hasMatch(d.entity) ||
+        !d.entity.startsWith('${domainFor(d.profile)}.')) {
+      throw const Failure('Reconnect to confirm your entity and access token.');
+    }
+    final state = await requestJson(
+        homeEndpoint(d.address, '').replace(path: '/api/states/${d.entity}'),
+        method: 'GET', token: d.key);
+    if (state is! Map || state['entity_id'] != d.entity ||
+        state['state'] is! String || ['unavailable', 'unknown'].contains(state['state'])) {
+      throw const Failure('Home Assistant responded but the device is unavailable.');
+    }
+    return 'Home Assistant confirmed the connection to this entity.';
+  }
+
   Future<void> send(
     Appliance d,
     String command, {

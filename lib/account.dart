@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:io';
 import 'dart:math' show Random;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -192,7 +193,46 @@ class Account {
     return back.queryParameters['verifier']!;
   }
 
+  static const serverClient = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+  static const iosClient = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+  static Future<void>? _initializing;
+  bool get nativeGoogle => serverClient.isNotEmpty &&
+      (Platform.isAndroid || (Platform.isIOS && iosClient.isNotEmpty));
+
   Future<void> google() async {
+    if (!nativeGoogle) return googleBrowser();
+    final sdk = GoogleSignIn.instance;
+    try {
+      await (_initializing ??= sdk.initialize(
+        serverClientId: serverClient,
+        clientId: Platform.isIOS ? iosClient : null,
+      ));
+    } catch (_) {
+      _initializing = null;
+      throw const Failure('Google sign-in is unavailable on this phone.');
+    }
+    try {
+      final identity = await sdk.authenticate();
+      final token = identity.authentication.idToken;
+      if (token == null || token.isEmpty) {
+        throw const Failure('Google could not verify this account.');
+      }
+      // Only the verified server session can unlock the account.
+      final cookies = <Cookie>[];
+      await _call('sign-in/social', data: {
+        'provider': 'google',
+        'idToken': {'token': token},
+      }, capture: cookies.addAll);
+      await _accept(cookies);
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw const Failure('Google sign-in cancelled.');
+      }
+      throw const Failure('Google could not complete sign-in on this phone.');
+    }
+  }
+
+  Future<void> googleBrowser() async {
     final random=Random.secure();
     final state=List.generate(24,(_)=>random.nextInt(256).toRadixString(16).padLeft(2,'0')).join();
     final challengeCookies=<Cookie>[];
@@ -220,6 +260,13 @@ class Account {
     email = null;
     _jwt = null;
     name = null;
+    if (nativeGoogle && _initializing != null) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {
+        // Session removal must also finish if Play services is unavailable.
+      }
+    }
     if (cookie != null) {
       try {
         await _call('sign-out', data: {}, cookie: cookie);
@@ -228,6 +275,34 @@ class Account {
       }
     }
   }
+}
+
+class LayoutTemplate {
+  final String name, kind;
+  final int columns;
+  final List<String> keys;
+  final Map<String, String> aliases;
+
+  LayoutTemplate(this.name, this.kind, this.columns, List<String> keys,
+      Map<String, String> aliases)
+      : keys = List.unmodifiable(keys),
+        aliases = Map.unmodifiable({
+          for (final key in keys)
+            if (aliases.containsKey(key)) key: aliases[key]!,
+        });
+
+  Map<String, dynamic> toJson() => {
+    'name': name, 'kind': kind, 'columns': columns, 'keys': keys, 'aliases': aliases,
+  };
+
+  factory LayoutTemplate.read(Map source) => LayoutTemplate(
+    source['name'], source['kind'], source['columns'],
+    List<String>.from(source['keys']), Map<String, String>.from(source['aliases']),
+  );
+
+  LayoutTemplate compatible(List<String> available) => LayoutTemplate(
+    name, kind, columns, keys.where(available.contains).toList(), aliases,
+  );
 }
 
 class Library {
@@ -259,6 +334,26 @@ class Library {
     }
   }
   final routines = <Routine>[];
+  final layouts = <LayoutTemplate>[];
+
+  Future<void> updateLayout(LayoutTemplate layout, {bool remove = false}) async {
+    final previous = [...layouts];
+    layouts.removeWhere((v) => v.kind == layout.kind &&
+        v.name.toLowerCase() == layout.name.toLowerCase());
+    if (!remove) layouts.add(layout);
+    try {
+      await save();
+    } catch (_) {
+      layouts..clear()..addAll(previous);
+      rethrow;
+    }
+  }
+
+  List<Routine> inRoom(String room) {
+    final ids = devices.where((d) => d.room == room && !d.reconnect).map((d) => d.id).toSet();
+    return routines.where((r) => r.steps.isNotEmpty &&
+        r.steps.every((step) => ids.contains(step.id))).toList();
+  }
   static const launch = MethodChannel('airtrol/quick');
   Future<void> publish() async {
     if (preview) return;
@@ -339,6 +434,7 @@ class Library {
         key: 'library',
         value: jsonEncode({
           'light': light,
+          'layouts': layouts,
           'devices': devices,
           'routines': routines.map((r) => r.json()).toList(),
         }),
@@ -361,6 +457,14 @@ class Library {
     if (saved == null) return;
     final obj = jsonDecode(saved);
     if (values[1] == null) light = obj['light'] == true;
+    if (obj['layouts'] is List) {
+      for (final item in obj['layouts']) {
+        try {
+          final layout = LayoutTemplate.read(item);
+          if ([0, 2, 3].contains(layout.columns)) layouts.add(layout);
+        } catch (_) { /* A bad template must not hide the remotes. */ }
+      }
+    }
     routines.addAll(
       (obj['routines'] as List? ?? []).map((e) => Routine.read(e)),
     );

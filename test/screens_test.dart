@@ -167,6 +167,7 @@ void main() {
       await t.pumpAndSettle();
       await t.pageBack();
       await t.pumpAndSettle();
+      await tap(find.text('Devices'));
       await tap(find.byTooltip('Add device'));
       await tap(find.text('Air conditioner'));
       await searchRemote('LG');
@@ -185,10 +186,13 @@ void main() {
       await t.pageBack();
       await t.pumpAndSettle();
       await snap('home');
+      expect(find.byTooltip('Add device'), findsNothing);
       await tap(find.text('Devices'));
       await tap(find.text('All rooms'));
       await snap('devices');
+      expect(find.byTooltip('Add device'), findsOneWidget);
       await tap(find.text('Home'));
+      await tap(find.text('Devices'));
       await tap(find.byTooltip('Add device'));
       await snap('account');
       expect(find.text('Create free account'), findsOneWidget);
@@ -207,6 +211,7 @@ void main() {
       await tap(find.text('Ceramic light theme'));
       l.account.email = 'sample@example.invalid';
       for (final p in [Profile.fan, Profile.projector]) {
+        await tap(find.text('Devices'));
         await tap(find.byTooltip('Add device'));
         await tap(find.text(p.kind));
         final brand = p.label.split(' ').first;
@@ -223,6 +228,7 @@ void main() {
         await t.pageBack();
         await t.pumpAndSettle();
       }
+      await tap(find.text('Devices'));
       await tap(find.byTooltip('Add device'));
       await tap(find.text('TV'));
       await searchRemote('Samsung');

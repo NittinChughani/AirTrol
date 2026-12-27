@@ -74,8 +74,14 @@ void main() {
     expect(find.text('Build a sequence'),findsOneWidget);
     await t.tap(find.text('Profile'));
     await t.pumpAndSettle();
+    expect(find.byTooltip('Add device'), findsNothing);
     await t.tap(find.text('Ceramic light theme'));
+    await t.pump();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 135));
+    expect(find.byKey(const ValueKey('theme-reveal')), findsOneWidget);
     await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('theme-reveal')), findsNothing);
     expect(library.light,isTrue);
     expect(find.text('Guest'),findsOneWidget);
     await t.tap(find.text('Home'));

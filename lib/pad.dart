@@ -77,6 +77,7 @@ class _SwipePadState extends State<SwipePad> {
         alignment: WrapAlignment.center,
         children: [
           for (final k in [
+            if (MediaQuery.accessibleNavigationOf(context)) ...directions,
             'Back',
             'Home',
             'Menu',
@@ -100,13 +101,14 @@ class _SwipePadState extends State<SwipePad> {
 
 class SurfacePad extends StatefulWidget {
   final void Function(Offset, bool) onMove;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onSecondaryTap;
   final String label;
   final bool pointer;
   const SurfacePad({
     super.key,
     required this.onMove,
     this.onTap,
+    this.onSecondaryTap,
     required this.label,
     this.pointer = false,
   });
@@ -117,14 +119,52 @@ class SurfacePad extends StatefulWidget {
 class _SurfacePadState extends State<SurfacePad> {
   Offset delta = Offset.zero;
   bool multi = false, held = false;
+  final fingers = <int, Offset>{};
+  Duration start = Duration.zero;
+  bool second = false, dragged = false;
+
+  void down(PointerDownEvent e) {
+    if (fingers.isEmpty) {
+      start = e.timeStamp;
+      second = dragged = multi = false;
+    }
+    fingers[e.pointer] = e.position;
+    if (fingers.length == 2) second = multi = true;
+    if (fingers.length > 2) dragged = true;
+  }
+
+  void up(PointerUpEvent e) {
+    fingers.remove(e.pointer);
+    if (second && fingers.isEmpty && !dragged &&
+        e.timeStamp - start < const Duration(milliseconds: 300)) {
+      widget.onSecondaryTap?.call();
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
     label: widget.label,
-    child: GestureDetector(
+    button: widget.onTap != null,
+    onTap: widget.onTap,
+    excludeSemantics: true,
+    child: Listener(
+      onPointerDown: down,
+      onPointerMove: (e) {
+        final origin = fingers[e.pointer];
+        if (origin != null && (origin - e.position).distance > 9) dragged = true;
+      },
+      onPointerCancel: (e) {
+        dragged = true;
+        fingers.remove(e.pointer);
+      },
+      onPointerUp: up,
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
+      onTap: widget.onTap == null ? null : () {
+        if (!second) widget.onTap!();
+      },
       onScaleStart: (d) {
-        multi = false;
+        multi |= d.pointerCount > 1;
         delta = Offset.zero;
         setState(() => held = true);
       },
@@ -135,10 +175,11 @@ class _SurfacePadState extends State<SurfacePad> {
       },
       onScaleEnd: (_) {
         setState(() => held = false);
-        if (!widget.pointer && delta.distance > 20) widget.onMove(delta, multi);
+        if (!widget.pointer && !multi && delta.distance > 20) widget.onMove(delta, multi);
       },
       child: AnimatedContainer(
         duration: motion(context, 120),
+        width: double.infinity,
         height: MediaQuery.sizeOf(context).height.clamp(480, 850) * .4,
         decoration: BoxDecoration(
           color: context.surface,
@@ -180,6 +221,7 @@ class _SurfacePadState extends State<SurfacePad> {
           ],
         ),
       ),
+    ),
     ),
   );
 }
@@ -225,7 +267,15 @@ class BluetoothPad extends StatefulWidget {
   State<BluetoothPad> createState() => _BluetoothPadState();
 }
 
-class _BluetoothPadState extends State<BluetoothPad> {
+class _BluetoothPadState extends State<BluetoothPad> with WidgetsBindingObserver {
+  bool refreshOnReturn = false;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && refreshOnReturn) {
+      refreshOnReturn = false;
+      if (mounted && !waiting && !connected) unawaited(list());
+    }
+  }
   static const channel = MethodChannel('airtrol/pointer');
   List<Map> devices = [];
   String? target, label, issue;
@@ -235,6 +285,7 @@ class _BluetoothPadState extends State<BluetoothPad> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if ((widget.existing?.address ?? '').isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
@@ -261,6 +312,7 @@ class _BluetoothPadState extends State<BluetoothPad> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     attempt++;
     channel.setMethodCallHandler(null);
     release();
@@ -338,6 +390,7 @@ class _BluetoothPadState extends State<BluetoothPad> {
   }
 
   void click(int mask) {
+    HapticFeedback.selectionClick();
     report([1, mask, 0, 0, 0]);
     report([1, 0, 0, 0, 0]);
   }
@@ -412,6 +465,7 @@ class _BluetoothPadState extends State<BluetoothPad> {
         OutlinedButton.icon(
           icon: const Icon(Icons.bluetooth_searching),
           onPressed: waiting ? null : () => guard(context, () async {
+            refreshOnReturn = true;
             await Library.launch.invokeMethod<void>('bluetoothSettings');
           }),
           label: const Text('Find and pair in Settings'),
@@ -429,12 +483,13 @@ class _BluetoothPadState extends State<BluetoothPad> {
         ),
     ] else ...[
       const Text(
-        'Move with one finger. Tap to click or use two fingers to scroll.',
+        'Tap to click. Use two fingers to scroll or tap with both to right-click.',
       ),
       gap,
       SurfacePad(
         pointer: true,
         onTap: () => click(1),
+        onSecondaryTap: () => click(2),
         onMove: move,
         label: 'Trackpad',
       ),

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>FlutterDeepLinkingEnabled</key><false/>
-    <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>airtrol</string></array></dict></array>
+    <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>airtrol</string><string>com.nittinchughani.airtrol</string></array></dict></array>
     <key>NSLocalNetworkUsageDescription</key>
 	<string>Control the devices and hubs you connect on your home network.</string>
 	<key>NSAppTransportSecurity</key>

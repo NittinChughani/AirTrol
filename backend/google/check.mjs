@@ -26,5 +26,7 @@ test('Live callback and OAuth entry issue a native session challenge without sig
   const redirect=await fetch(link,{redirect:'manual'});
   const dest=new URL(redirect.headers.get('location'));
   console.log('OAuth redirect origin',dest.origin);
-  assert.equal(dest.protocol,'https:');
+  assert.equal(dest.origin,'https://accounts.google.com');
+  assert.match(dest.searchParams.get('client_id') ?? '', /^138226679847-/);
+  assert.equal(dest.searchParams.get('redirect_uri'),auth+'/callback/google');
 });
