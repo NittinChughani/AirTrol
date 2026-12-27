@@ -30,3 +30,16 @@ test('Live callback and OAuth entry issue a native session challenge without sig
   assert.match(dest.searchParams.get('client_id') ?? '', /^138226679847-/);
   assert.equal(dest.searchParams.get('redirect_uri'),auth+'/callback/google');
 });
+
+test('A placeholder cannot produce a mobile session', async () => {
+  const res = await fetch(auth+'/sign-in/social', {
+    method:'POST', headers:{Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({provider:'google',idToken:{token:'not-a-google-token'}}),
+    redirect:'manual',
+  });
+  const body = await res.json();
+  const cookies = res.headers.getSetCookie().map(item=>item.split('=')[0]);
+  console.log('Mobile response contract', res.status, Object.keys(body ?? {}), cookies);
+  assert.ok(!cookies.some(name=>name.endsWith('.session_token')));
+  assert.ok(!body?.user && !body?.token);
+});
