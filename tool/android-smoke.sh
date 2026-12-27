@@ -51,12 +51,21 @@ adb exec-out screencap -p > /tmp/ceramic.png
 # Verify the saved setting survives process death. The widget suite also covers
 # switching directly from Profile to Home without a restart.
 adb shell am force-stop "$package"
+if [[ -n "${UPGRADE_APK:-}" ]]; then
+  adb shell dumpsys package "$package" | grep -F 'versionName=0.4.0'
+  adb install -r --no-incremental "$UPGRADE_APK"
+  adb shell dumpsys package "$package" | grep -F 'versionName=0.5.0'
+fi
 adb shell am start -W -n "$package/.MainActivity"
 sleep 6
 adb exec-out screencap -p > /tmp/light-home.png
 adb shell pidof "$package"
 read_screen after
 grep -q 'Your first remote' /tmp/after.xml
+if grep -q 'content-desc="Add device"' /tmp/after.xml; then
+  echo "Unexpected add shortcut on Home"
+  exit 1
+fi
 python3 - <<'PY'
 from PIL import Image
 for name in ('ceramic','light-home'):

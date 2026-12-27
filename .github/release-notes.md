@@ -1,11 +1,9 @@
-Download **AirTrol-0.4.0.apk** below for Android.
+Download **AirTrol-0.5.0.apk** below. If you already have 0.4.0, install this update over it to keep your remotes and settings.
 
-- The directional logo assembles on cold launch. A remote animates on Home until you add a device.
-- Home opens your last remote and shows favorites and routines. Devices groups your library by room.
-- Sign in with Google or verify your email using a six-digit code. Guests can keep two remotes.
-- Switching appearance keeps your place. Android and iPhone still use the same remote library.
+- The logo assembles once on cold launch. Switch themes in Profile to see the new palette unfold from the toggle.
+- Add your first remote on Home. The header plus now lives in Devices, where you can also run routines by room.
+- Try saved configurations first, reuse button layouts, and check a connection without sending commands.
+- Tap with two fingers to right-click on the Android Bluetooth trackpad.
+- Continue with Google opens the native account flow on supported Android phones. Email verification and the two-remote guest mode remain available.
 
-**Upgrading from the test APK**  
-The old debug APK uses a different signature. Back up your remotes in Profile before uninstalling it. Connection keys and pairing details stay on your phone and may need to be entered again. Uninstalling removes local data.
-
-IR requires a compatible emitter or supported hub. Network and Bluetooth devices require their own authorization. Google sign-in and email delivery use shared Neon services. This release has no iOS installer.
+Infrared needs a compatible emitter or hub. Network and Bluetooth controls require device authorization. Google account availability depends on Google Play services and the OAuth audience. This download is for Android.
