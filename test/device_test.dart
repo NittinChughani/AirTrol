@@ -50,7 +50,8 @@ void main() {
     await tester.pumpWidget(
       AirTrol(Library(preview: true), control: NoEmitter()),
     );
-    await tester.tap(find.byTooltip('Add device'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a device'));
     await tester.pumpAndSettle();
     expect(find.textContaining('No infrared emitter'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);

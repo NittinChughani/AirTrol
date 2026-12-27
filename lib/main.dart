@@ -176,15 +176,31 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
   }
 
+  bool switching = false;
   void changeAppearance() {
+    if (switching) return;
     HapticFeedback.selectionClick();
-    final canvas = canvasKey.currentContext?.findRenderObject();
-    final tile = switchKey.currentContext?.findRenderObject();
-    if (oldFrame != null) {
+    if (oldFrame != null || MediaQuery.disableAnimationsOf(context)) {
       reveal.stop();
       clearFrame();
-    } else if (!MediaQuery.disableAnimationsOf(context) &&
-        canvas is RenderRepaintBoundary && tile is RenderBox && tile.hasSize) {
+      widget.theme();
+      return;
+    }
+    // Let the switch finish its input frame before capturing the old palette.
+    switching = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switching = false;
+      startReveal();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void startReveal() {
+    final canvas = canvasKey.currentContext?.findRenderObject();
+    final tile = switchKey.currentContext?.findRenderObject();
+    if (tab == 3 && canvas is RenderRepaintBoundary &&
+        tile is RenderBox && tile.attached && tile.hasSize) {
       final rtl = Directionality.of(context) == TextDirection.rtl;
       origin = tile.localToGlobal(
         Offset(rtl ? 26 : tile.size.width - 26, tile.size.height / 2),
@@ -195,8 +211,12 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
           pixelRatio: math.min(2.0, MediaQuery.devicePixelRatioOf(context)),
         );
         reveal.forward(from: 0);
-      } catch (_) {
-        // A platform view can be between frames. The theme still changes.
+      } catch (error) {
+        assert(() {
+          debugPrint('Theme frame unavailable: $error');
+          return true;
+        }());
+        oldFrame?.dispose();
         oldFrame = null;
       }
     }
@@ -498,14 +518,14 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
           const Spacer(),
           if (tab == 1 && data.devices.isNotEmpty)
             IconButton.filledTonal(
-            tooltip: 'Add device',
-            onPressed: add,
-            style: IconButton.styleFrom(
-              backgroundColor: context.surface,
-              foregroundColor: context.fg,
+              tooltip: 'Add device',
+              onPressed: add,
+              style: IconButton.styleFrom(
+                backgroundColor: context.surface,
+                foregroundColor: context.fg,
+              ),
+              icon: const Icon(Icons.add),
             ),
-            icon: const Icon(Icons.add),
-          ),
         ],
       ),
       const SizedBox(height: 22),

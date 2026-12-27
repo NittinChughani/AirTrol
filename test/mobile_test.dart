@@ -77,6 +77,7 @@ void main() {
     expect(find.byTooltip('Add device'), findsNothing);
     await t.tap(find.text('Ceramic light theme'));
     await t.pump();
+    await t.pump();
     await t.pump(const Duration(milliseconds: 135));
     expect(find.byKey(const ValueKey('theme-reveal')), findsOneWidget);
     await t.pumpAndSettle();
