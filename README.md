@@ -58,7 +58,7 @@ Add a device by category and brand, test a suggested configuration and save the 
 
 **2,840 infrared profiles · 919 brand labels · 12 setup categories** in the current source.
 
-The public 0.5.1 APK contains 2,013 profiles. The expanded library and the matching options below are part of the next build.
+AirTrol 0.6.0 includes the expanded library and matching options below. The previous 0.5.1 APK contains 2,013 profiles.
 
 ### When a device does not respond
 
@@ -85,7 +85,7 @@ Compatibility depends on the model, region and hardware. Infrared commands do no
 3. Choose the category and brand, then confirm the test command that works.
 4. Save your remote. Guests can keep two remotes. A free account unlocks additional devices and optional backup.
 
-**Already using 0.5.0?** Install the signed 0.5.1 APK over your existing app. Keep AirTrol installed so Android retains your remotes and settings.
+**Already using 0.5.1?** Install the signed 0.6.0 APK over your existing app. Keep AirTrol installed so Android retains your remotes and settings.
 
 AirTrol supports Android and iOS development with Flutter. The public APK is for Android. The gallery displays mobile screenshots and is not a browser remote.
 
