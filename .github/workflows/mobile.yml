@@ -16,6 +16,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check README version and updates
+        env:
+          README_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 tool/check_readme.py
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'

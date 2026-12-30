@@ -33,13 +33,98 @@ Add a device by category and brand, test a suggested configuration and save the 
 |:---|:---|:---|:---|
 | Last-used remote, favorites and quick actions | Your complete library, grouped by room | Save and run sequences of supported commands | Sign in, manage appearance and back up remotes |
 
-### What’s new in 0.5.1
+## Current version · 0.6.0
 
-- **Google sign-in** keeps the native account picker. AirTrol now verifies your session before closing the sign-in screen and restores it on your next launch.
-- **Home** shows up to three quick keys beneath each favorite. Pin a remote, then choose the keys in **Customize remote**.
-- **Preview layout** lets you try the remote before saving it. Buttons respond to touch without sending signals.
-- **Motion and touch** include a 1.85-second cold launch, light haptics on supported phones and clearer command feedback.
-- **Bluetooth trackpad** retries a dropped connection once while the saved trackpad is open on Android. It never replays your input.
+[**Download AirTrol 0.6.0 for Android**](https://github.com/NittinChughani/AirTrol/releases/tag/v0.6.0) · [Release notes](.github/release-060.md)
+
+### What’s new
+
+- **Larger infrared library** brings the catalog to 2,840 profiles across 919 brand labels, with more TVs, air conditioners, fans, projectors, receivers, DVD players and cameras.
+- **Shared and universal codes** help you continue searching within a category when the brand’s configurations do not respond.
+- **Compatibility reports** let you review and send an optional result. Broadlink learning is available through Home Assistant.
+
+### Improvements and fixes
+
+- **Guided matching** keeps alternative configurations available and lets you confirm the buttons that actually respond.
+- **Signal decoding** handles additional Xiaomi-controller captures and learned infrared frames with a final mark.
+- **IR transmitter checks** show whether Android can send the selected signal frequency.
+
+<details>
+<summary><strong>Previous updates</strong></summary>
+
+### [0.5.1](https://github.com/NittinChughani/AirTrol/releases/tag/v0.5.1)
+
+**New**
+
+- Pin favorites and choose up to three quick keys on Home.
+- Preview a remote layout before saving without sending signals.
+
+**Improvements and fixes**
+
+- Verify Google sessions before closing sign-in and restore them on launch.
+- Refine the 1.85-second launch animation, haptics and command feedback.
+- Retry a dropped Android Bluetooth trackpad connection once without replaying input.
+
+### [0.5.0](https://github.com/NittinChughani/AirTrol/releases/tag/v0.5.0)
+
+**New**
+
+- Native Google account selection on supported Android phones.
+- Room controls, reusable layouts, connection checks and animated theme switching.
+
+**Improvements and fixes**
+
+- Prioritize saved configurations and simplify add-device actions.
+- Add two-finger right-click to the Android trackpad and verify signed upgrades from 0.4.0.
+
+### [0.4.0](https://github.com/NittinChughani/AirTrol/releases/tag/v0.4.0)
+
+**New**
+
+- Animated cold launch and a remote animation on Home before the first device is added.
+- Home, Devices, Routines and Profile have dedicated roles.
+- Google sign-in and six-digit email verification.
+
+**Improvements and fixes**
+
+- Keep the two-remote guest limit and preserve the current screen when switching appearance.
+- Share the remote library across Android and iOS. The signed Android APK can be installed after backing up and removing an older debug build with a different signature.
+
+### [0.3.0](https://github.com/NittinChughani/AirTrol/commit/28a9260)
+
+**New**
+
+- Mobile motion, routines, home integrations and remote sharing.
+- Brand-first setup, swipe navigation and Android Bluetooth trackpad support.
+
+**Improvements and fixes**
+
+- Preserve routine commands in backups, edit room assignments and verify custom layouts.
+- Improve guided matching and expand device coverage.
+
+### [0.2.0](https://github.com/NittinChughani/AirTrol/commit/c5b1aa6)
+
+**New**
+
+- Directional Control identity and a larger offline remote library.
+
+**Improvements and fixes**
+
+- Group media devices by type and distinguish alternate codes.
+- Adapt the Android app icon.
+
+### [0.1.0](https://github.com/NittinChughani/AirTrol/commit/6e4a423)
+
+**New**
+
+- Initial Android and iOS Flutter app, mobile screenshot gallery and Neon accounts.
+- Initial TV, climate, fan and projector remotes.
+
+**Improvements and fixes**
+
+- Verified Neon authentication and expanded mobile tests during the initial build.
+
+</details>
 
 ## See AirTrol in action
 
@@ -56,9 +141,9 @@ Add a device by category and brand, test a suggested configuration and save the 
 
 ## Device support
 
-**2,840 infrared profiles · 919 brand labels · 12 setup categories** in the current source.
+**2,840 infrared profiles · 919 brand labels · 12 setup categories**.
 
-AirTrol 0.6.0 includes the expanded library and matching options below. The previous 0.5.1 APK contains 2,013 profiles.
+The current release includes the expanded library and matching options below.
 
 ### When a device does not respond
 
@@ -85,7 +170,7 @@ Compatibility depends on the model, region and hardware. Infrared commands do no
 3. Choose the category and brand, then confirm the test command that works.
 4. Save your remote. Guests can keep two remotes. A free account unlocks additional devices and optional backup.
 
-**Already using 0.5.1?** Install the signed 0.6.0 APK over your existing app. Keep AirTrol installed so Android retains your remotes and settings.
+**Upgrading from a signed 0.5.x release?** Install 0.6.0 over your existing app to retain remotes and settings. Debug builds may use a different signature.
 
 AirTrol supports Android and iOS development with Flutter. The public APK is for Android. The gallery displays mobile screenshots and is not a browser remote.
 
