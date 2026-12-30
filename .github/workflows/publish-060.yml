@@ -2,7 +2,7 @@ name: Publish AirTrol 0.6.0
 on:
   push:
     branches: [main]
-    paths: ['.github/releases/0.6.0.patch']
+    paths: ['.github/releases/0.6.0.patch', '.github/workflows/publish-060.yml']
 permissions:
   actions: read
   contents: write
