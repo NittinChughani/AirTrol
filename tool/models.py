@@ -22,3 +22,7 @@ with Path('docs/models.md').open('w') as f:
     def clean(s):return s.replace('|',r'\|').replace('*',r'\*').replace('<','&lt;').replace('\n',' ')
     for b,t,m in sorted(items,key=lambda x:tuple(v.casefold() for v in x)):
         print(f'| {clean(b)} | {labels[t]} | {clean(m)} |',file=f)
+
+# Validate compatibility reports against the same offline brand list.
+allowed={k:sorted({b for b,t,_ in items if t==k}|{'Unknown'}) for k in labels}
+Path('backend/compatibility/brands.json').write_text(json.dumps(allowed,indent=2,ensure_ascii=False)+'\n')

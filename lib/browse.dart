@@ -166,7 +166,9 @@ class _BrowserState extends State<Browser> {
     final q = search.text.trim();
     final filtered = choices
         .where(
-          (c) => (top || c.kind == kind) && (brand == null || c.brand == brand),
+          (c) =>
+              (top || c.kind == kind) &&
+              (brand == null || brand == '' || c.brand == brand),
         )
         .toList();
     final brands = filtered.map((c) => c.brand).toSet().toList()
@@ -187,6 +189,19 @@ class _BrowserState extends State<Browser> {
         child: MatchView(
           key: ValueKey((kind, brand)),
           brand: brand!,
+          learn: () => widget.choose(
+            const Choice(Profile.hub, 'Broadlink', 'Learn IR keys'),
+            '',
+          ),
+          wider: choices
+              .where(
+                (v) =>
+                    v.kind == kind &&
+                    v.profile.link == 'Infrared' &&
+                    (widget.ir || v.entry != null) &&
+                    v.brand != brand,
+              )
+              .toList(),
           kind: kind!,
           items: irChoices,
           ir: widget.ir,
@@ -196,7 +211,9 @@ class _BrowserState extends State<Browser> {
           manual: () => setState(() => manual = true),
           finish: widget.finish,
           alternatives: [
-            for (final c in filtered.where((e) => e.profile.link != 'Infrared'))
+            for (final c in filtered.where(
+              (e) => brand != '' && e.profile.link != 'Infrared',
+            ))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.wifi),
@@ -317,6 +334,17 @@ class _BrowserState extends State<Browser> {
           );
         }
       }
+      if (kind != 'Computer' &&
+          (q.isEmpty || !brands.any((b) => matches(b, q)))) {
+        rows.add(
+          row(
+            'Try universal codes',
+            'Test this category without a brand',
+            Icons.settings_input_antenna,
+            () => change(kind, ''),
+          ),
+        );
+      }
       String initial = '';
       for (final b in brands.where((b) => matches(b, q))) {
         final letter = b[0].toUpperCase();
@@ -383,7 +411,9 @@ class _BrowserState extends State<Browser> {
         final ok = widget.ir || c.profile.link != 'Infrared' || c.entry != null;
         rows.add(
           row(
-            brand == null && c.entry != null ? c.entry!.label : c.title,
+            (brand == null || brand == '') && c.entry != null
+                ? c.entry!.label
+                : c.title,
             !widget.ir && c.entry != null
                 ? 'Broadlink hub required · ${c.entry!.count} keys'
                 : '${c.kind} · ${c.info}',
@@ -437,8 +467,12 @@ class _BrowserState extends State<Browser> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              brand ??
-                                  (top ? 'Find your remote' : 'Choose a brand'),
+                              brand == ''
+                                  ? 'All brands'
+                                  : brand ??
+                                        (top
+                                            ? 'Find your remote'
+                                            : 'Choose a brand'),
                               style: heading,
                             ),
                             const SizedBox(height: 7),
