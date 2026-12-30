@@ -1,0 +1,55 @@
+name: Publish AirTrol 0.6.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/releases/0.6.0.patch']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'NittinChughani/AirTrol'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android release candidate
+          github-token: ${{ github.token }}
+          run-id: 52781603558
+          path: ${{ runner.temp }}/candidate
+      - name: Restore and verify signed APK
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin a40ab2c01a7b9d959a95a88ac5d090fd9abf7ecd
+          git diff --exit-code FETCH_HEAD HEAD -- lib android ios assets pubspec.yaml pubspec.lock tool/google_config.py
+          cd "$RUNNER_TEMP/candidate"
+          echo 'f86d3fb6db1e86815fee1431b67e54c45d5dd9b719eaca951cd26a12462e3ced  app-release.apk' | sha256sum -c -
+          git apply --no-index -p1 "$GITHUB_WORKSPACE/.github/releases/0.6.0.patch"
+          mv app-release.apk "$GITHUB_WORKSPACE/AirTrol-0.6.0.apk"
+          cd "$GITHUB_WORKSPACE"
+          echo 'a4486b4711bf783cc968e4b47d314a5275fd870b8a236ff263b9cabb2ab983a6  AirTrol-0.6.0.apk' > AirTrol-0.6.0.apk.sha256
+          sha256sum -c AirTrol-0.6.0.apk.sha256
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --print-certs AirTrol-0.6.0.apk | tee /tmp/cert
+          grep -Fi 'certificate SHA-256 digest: b0bfbbf10df04f6c7d52435e87acad7265e13321e6385b23187a70cb5d40d432' /tmp/cert
+          "$tools/zipalign" -c 4 AirTrol-0.6.0.apk
+          "$tools/aapt" dump badging AirTrol-0.6.0.apk > /tmp/badging
+          grep -F "package: name='com.nittinchughani.airtrol' versionCode='7' versionName='0.6.0'" /tmp/badging
+          if grep -q application-debuggable /tmp/badging; then exit 1; fi
+      - name: Publish and verify release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh release view v0.6.0 >/dev/null 2>&1; then
+            gh release create v0.6.0 AirTrol-0.6.0.apk AirTrol-0.6.0.apk.sha256 --target "$GITHUB_SHA" --title 'AirTrol 0.6.0' --notes-file .github/release-060.md --latest
+          fi
+          gh release download v0.6.0 --dir downloaded
+          (cd downloaded && sha256sum -c AirTrol-0.6.0.apk.sha256)
+          cmp AirTrol-0.6.0.apk downloaded/AirTrol-0.6.0.apk
+          gh release view v0.6.0 --json url,assets,isDraft
