@@ -1,5 +1,6 @@
 """Build the on-device catalogue. Pass SmartIR, Flipper-IRDB and cutoff roots."""
 from pathlib import Path
+from xiaomi import decode_xiaomi
 from collections import Counter
 import base64, gzip, json, re, sys, hashlib
 smart, new, cutoff = map(Path,sys.argv[1:])
@@ -71,6 +72,8 @@ for file in sorted((smart/'codes').glob('*/*.json')):
         label=names.get(label,label)
         try:
             if obj['commandsEncoding']=='Base64' and isinstance(v,str):data=broadlink(v)
+            elif obj['commandsEncoding']=='Raw' and obj.get('supportedController')=='Xiaomi':
+                data=raw(38000,decode_xiaomi(v))
             elif obj['commandsEncoding']=='Raw' and isinstance(v,(list,str)):
                 data=raw(38000,[abs(int(i)) for i in (v if isinstance(v,list) else re.findall(r'-?\d+',v))])
             else:continue
@@ -114,8 +117,12 @@ def digest(f):return hashlib.sha256(f.read_bytes().replace(b'\r',b'')).digest()
 old={digest(f) for f in cutoff.rglob('*.ir') if '_Converted_' not in f.parts}
 for f in sorted(new.rglob('*.ir')):
     path=f.relative_to(new)
-    if len(path.parts)!=3 or path.parts[0] not in kinds or (cutoff/path).exists() or digest(f) in old:continue
-    category,brand,_=path.parts
+    if path.parts[:3]==('Projectors','Sony','Sony RM-PJ30') and len(path.parts)==4:
+        category,brand=path.parts[:2]
+    elif len(path.parts)==3:
+        category,brand,_=path.parts
+    else:continue
+    if path.parts[0] not in kinds or (cutoff/path).exists() or digest(f) in old:continue
     if brand in ('Hotels','Unknown','Generic','DIY'):continue
     commands={}
     for block in re.split(r'(?m)^name:\s*',f.read_text(errors='replace'))[1:]:

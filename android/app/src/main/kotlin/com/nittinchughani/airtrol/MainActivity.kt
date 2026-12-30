@@ -116,6 +116,12 @@ class MainActivity : FlutterActivity() {
                 val available = manager?.hasIrEmitter() == true
                 when (call.method) {
                     "available" -> result.success(available)
+                    "supports" -> {
+                        val hz = call.arguments as? Int ?: 0
+                        result.success(available && manager?.carrierFrequencies?.any {
+                            hz in it.minFrequency..it.maxFrequency
+                        } == true)
+                    }
                     "send", "sendProfile" -> {
                         val args = call.arguments as? Map<*, *>
                         val hz = if (call.method == "send") 38000 else args?.get("hz") as? Int ?: 0

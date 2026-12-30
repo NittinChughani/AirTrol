@@ -416,6 +416,7 @@ Widget page(
   String title,
   List<Widget> children, {
   VoidCallback? onBack,
+  ScrollController? controller,
 }) => Scaffold(
   appBar: AppBar(
     title: Text(title),
@@ -425,7 +426,7 @@ Widget page(
     child: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
-        child: ListView(padding: const EdgeInsets.all(24), children: children),
+        child: ListView(controller: controller, padding: const EdgeInsets.all(24), children: children),
       ),
     ),
   ),

@@ -2,11 +2,12 @@
 from pathlib import Path
 import json,re,sys
 cameras=[]
-for b in ['Hayear']:
-    path=next((Path(sys.argv[1])/'Cameras'/b).glob('HY-5200*'))
+for b, pattern in [('Hayear','HY-5200*'), ('Eakins','Eakins*')]:
+    path=next((Path(sys.argv[1])/'Cameras'/b).glob(pattern))
     keys={}
     for block in re.split(r'(?m)^name: ',path.read_text())[1:]:
         label=block.splitlines()[0].replace('_',' ').capitalize()
+        if b=='Eakins':label={'Zoom up':'Zoom in','Zoom down':'Zoom out'}.get(label,label)
         if re.search('delete|format|reset|erase',label,re.I):continue
         if 'type: raw' in block:
             pulses=re.search(r'data: (.+)',block)[1].split()

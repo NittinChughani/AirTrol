@@ -56,7 +56,17 @@ Add a device by category and brand, test a suggested configuration and save the 
 
 ## Device support
 
-**2,013 infrared profiles · 736 brand labels · 12 setup categories**
+**2,840 infrared profiles · 919 brand labels · 12 setup categories** in the current source.
+
+The public 0.5.1 APK contains 2,013 profiles. The expanded library and the matching options below are part of the next build.
+
+### When a device does not respond
+
+Start with the brand and test a button with the appliance on. AirTrol puts saved configurations first, then built-in shortcuts and profiles with more controls. Only a tap sends a command. Confirm the visible result before saving.
+
+- **Try shared codes** appears after the brand list runs out when another brand in that category shares at least two distinct, similarly timed commands. These suggestions still need testing.
+- **Try universal codes** is also available when a brand is missing. It cycles through brands in the same category before returning to other models. Use **Check IR transmitter** to check Android hardware and the current signal frequency.
+- **Learn with a Broadlink hub** uses Home Assistant and the original remote. Any compatibility report is optional. Review the four fields before sending. Normal infrared use works offline.
 
 Explore [the full profile catalog](docs/models.md). Categories include TVs, air conditioners, fans, projectors, smart boxes, set-top boxes, satellite receivers, A/V receivers, DVD players, cameras, computers and smart lighting.
 
@@ -159,7 +169,9 @@ Before a store launch, test real account consent and email delivery, account rec
 
 The independent [OpenInfrared pack](assets/openir) contains [OpenInfrared database](https://github.com/openinfrared/database/tree/31929ce275a9addc79d13ef3ca559974ff89e4ec) sources under [GPL v2](assets/openir/LICENSE.txt). AirTrol includes the original JSON mappings inside each gzip member alongside a filtered display-key map. The data have been selected, indexed, relabeled and compressed for this release. The source extractor is in [expand.py](tool/expand.py). Use its `--export DIRECTORY` option to recover the input JSON, or pass the extracted upstream directory to regenerate the pack.
 
-The camera supplement uses a post-cutoff Hayear capture, [Sony camera protocol measurements](https://gist.github.com/fastriker/ff15703ee156ebfac8db45e356fd9c22) and [Pentax timing information](https://www.edn.com/ir-interval-timer-for-pentax-dslr-camera/). Rebuild with [cameras.py](tool/cameras.py) and the Flipper snapshot, then use [models.py](tool/models.py) after all packs to regenerate this release’s model list.
+The camera supplement uses a post-cutoff Hayear capture, [Sony camera protocol measurements](https://gist.github.com/fastriker/ff15703ee156ebfac8db45e356fd9c22) and [Pentax timing information](https://www.edn.com/ir-interval-timer-for-pentax-dslr-camera/). Rebuild with [cameras.py](tool/cameras.py) and the Flipper snapshot, then use [models.py](tool/models.py) after all packs to regenerate the model list and reporting allowlist. Run [compatibility.py](tool/compatibility.py) last to rebuild the offline related-code index.
+
+The importer supports two SmartIR Xiaomi-controller formats (packed timing tables and compressed pulse lists), learned Pronto frames with an unpaired final mark, and reviewed category assignments in [families.json](tool/families.json). These are independently sourced profiles. AirTrol does not include Xiaomi’s private Mi Remote database.
 
 To rebuild the original assets, run [the catalogue builder](tool/catalog.py) with those three extracted directories in order. It writes an index, individually compressed command sets and the model list. The test suite decodes every indexed signal and checks the timing bounds without sending IR.
 
