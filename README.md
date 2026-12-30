@@ -3,7 +3,7 @@
 
   <h1>AirTrol</h1>
   <p><strong>Control through the air.</strong></p>
-  <p>A mobile remote for your screens, climate controls and connected devices.</p>
+  <p>A mobile remote for your screens, Climate controls and connected devices.</p>
 
   <p>
     <a href="https://github.com/NittinChughani/AirTrol/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NittinChughani/AirTrol?style=flat-square&color=F15B3D&label=Release"></a>
